@@ -5,55 +5,50 @@ import {
   Body,
   Patch,
   Param,
-  UseGuards,
-  Req,
   Delete,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { TransactionsService } from './transactions.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
-import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 
 @Controller('transactions')
 export class TransactionsController {
   constructor(private readonly transactionsService: TransactionsService) {}
 
-  @UseGuards(JwtAuthGuard)
   @Post()
-  create(@Body() createTransactionDto: CreateTransactionDto) {
-    return this.transactionsService.create(createTransactionDto);
+  create(@CurrentUserId() userId: string, @Body() dto: CreateTransactionDto) {
+    return this.transactionsService.create(userId, dto);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Get('expenses')
-  getMyExpenses(@Req() req) {
-    const userId = req.user.id;
-    return this.transactionsService.getExpenses(userId);
+  @Get()
+  findAll(@CurrentUserId() userId: string) {
+    return this.transactionsService.findAll(userId);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Get('income')
-  getMyIncome(@Req() req) {
-    const userId = req.user.id;
-    return this.transactionsService.getIncome(userId);
+  @Get(':id')
+  findOne(
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.transactionsService.findOne(userId, id);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Patch(':id')
   update(
-    @Param('id') id: string,
-    @Body() updateTransactionDto: UpdateTransactionDto,
-    @Req() req,
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateTransactionDto,
   ) {
-    // evita que um usuário atualize transações de outro
-    updateTransactionDto.user_id = req.user.id;
-    return this.transactionsService.update(id, updateTransactionDto);
+    return this.transactionsService.update(userId, id, dto);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Delete(':id')
-  remove(@Param('id') id: string, @Req() req: any) {
-    const userIdFromToken = req.user.id;
-    return this.transactionsService.remove(id, userIdFromToken);
+  remove(
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.transactionsService.remove(userId, id);
   }
 }

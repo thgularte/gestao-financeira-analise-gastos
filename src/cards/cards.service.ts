@@ -1,39 +1,57 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateCardDto } from './dto/create-card.dto';
 import { UpdateCardDto } from './dto/update-card.dto';
 
 @Injectable()
 export class CardsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async create(createCardDto: CreateCardDto) {
+  private async validateDefaultAccount(userId: string, accountId?: string) {
+    if (!accountId) return;
+    const account = await this.prisma.account.findFirst({
+      where: { id: accountId, userId },
+      select: { id: true },
+    });
+    if (!account) throw new NotFoundException('Conta padrão não encontrada');
+  }
+
+  async create(userId: string, dto: CreateCardDto) {
+    await this.validateDefaultAccount(userId, dto.defaultPaymentAccountId);
     return this.prisma.card.create({
-      data: {
-        name: createCardDto.name,
-        limit: createCardDto.limit,
-        closing_day: createCardDto.closing_day,
-        user_id: createCardDto.user_id, // associando ao usuário
-      },
+      data: { ...dto, userId },
     });
   }
 
-  async findCardsUser(userId: string) {
+  findAll(userId: string) {
     return this.prisma.card.findMany({
-      where: { user_id: userId },
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
-  async update(id: string, updateCardDto: UpdateCardDto) {
+  async findOne(userId: string, id: string) {
+    const card = await this.prisma.card.findFirst({ where: { id, userId } });
+    if (!card) throw new NotFoundException('Cartão não encontrado');
+    return card;
+  }
+
+  async update(userId: string, id: string, dto: UpdateCardDto) {
+    await this.findOne(userId, id);
+    await this.validateDefaultAccount(userId, dto.defaultPaymentAccountId);
     return this.prisma.card.update({
-      where: { id_card: id },
-      data: { ...updateCardDto },
+      where: { id },
+      data: dto,
     });
   }
 
-  async remove(id: string) {
-    return this.prisma.card.delete({
-      where: { id_card: id },
+  async remove(userId: string, id: string) {
+    await this.findOne(userId, id);
+    const transactionCount = await this.prisma.transaction.count({
+      where: { userId, cardId: id },
     });
-  } 
+    return transactionCount > 0
+      ? this.prisma.card.update({ where: { id }, data: { active: false } })
+      : this.prisma.card.delete({ where: { id } });
+  }
 }

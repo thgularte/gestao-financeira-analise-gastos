@@ -7,57 +7,126 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
 model User {
-  id_user       String        @id @default(uuid())
+  id            String         @id @default(uuid()) @map("id_user")
   name          String
-  email         String        @unique
+  email         String         @unique
   password      String
-  fixed_income  Float?
-
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  accounts      Account[]
   categories    Category[]
+  incomeSources IncomeSource[]
   cards         Card[]
   transactions  Transaction[]
 }
 
+model Account {
+  id                      String        @id @default(uuid()) @map("id_account")
+  userId                  String        @map("user_id")
+  name                    String
+  institution             String?
+  type                    String
+  initialBalance          Int           @default(0) @map("initial_balance")
+  initialBalanceDate      DateTime?     @map("initial_balance_date")
+  active                  Boolean       @default(true)
+  createdAt               DateTime      @default(now()) @map("created_at")
+  updatedAt               DateTime      @updatedAt @map("updated_at")
+  user                    User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  originTransactions      Transaction[] @relation("OriginAccount")
+  destinationTransactions Transaction[] @relation("DestinationAccount")
+  defaultForCards         Card[]        @relation("DefaultPaymentAccount")
+
+  @@index([userId])
+}
+
+model IncomeSource {
+  id             String        @id @default(uuid()) @map("id_income_source")
+  userId         String        @map("user_id")
+  name           String
+  type           String
+  expectedAmount Int?          @map("expected_amount")
+  recurring      Boolean       @default(false)
+  frequency      String?
+  startDate      DateTime?     @map("start_date")
+  endDate        DateTime?     @map("end_date")
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions   Transaction[]
+
+  @@index([userId])
+}
+
 model Category {
-  id_category  String   @id @default(uuid())
+  id           String        @id @default(uuid()) @map("id_category")
+  userId       String        @map("user_id")
   name         String
-  type         String // expense or income
-
-  user_id      String
-  user         User     @relation(fields: [user_id], references: [id_user])
-
+  type         String
+  parentId     String?       @map("parent_id")
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  parent       Category?     @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Category[]    @relation("CategoryHierarchy")
   transactions Transaction[]
+
+  @@index([userId])
+  @@index([parentId])
 }
 
 model Card {
-  id_card     String   @id @default(uuid())
-  name        String
-  limit       Float
-  closing_day Int
+  id                      String        @id @default(uuid()) @map("id_card")
+  userId                  String        @map("user_id")
+  name                    String
+  institution             String?
+  limit                   Int
+  closingDay              Int           @map("closing_day")
+  dueDay                  Int?          @map("due_day")
+  defaultPaymentAccountId String?       @map("default_payment_account_id")
+  active                  Boolean       @default(true)
+  createdAt               DateTime      @default(now()) @map("created_at")
+  updatedAt               DateTime      @updatedAt @map("updated_at")
+  user                    User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  defaultPaymentAccount   Account?      @relation("DefaultPaymentAccount", fields: [defaultPaymentAccountId], references: [id], onDelete: Restrict)
+  transactions            Transaction[]
 
-  user_id     String
-  user        User     @relation(fields: [user_id], references: [id_user])
-
-  transactions Transaction[]
+  @@index([userId])
+  @@index([defaultPaymentAccountId])
 }
 
 model Transaction {
-  id_transaction  String   @id @default(uuid())
-  title           String
-  amount          Float
-  date            DateTime
+  id                   String        @id @default(uuid()) @map("id_transaction")
+  userId               String        @map("user_id")
+  type                 String
+  description          String
+  amount               Int
+  occurredAt           DateTime      @map("occurred_at")
+  competenceDate       DateTime      @map("competence_date")
+  categoryId           String?       @map("category_id")
+  classification       String?
+  incomeSourceId       String?       @map("income_source_id")
+  originAccountId      String?       @map("origin_account_id")
+  destinationAccountId String?       @map("destination_account_id")
+  cardId               String?       @map("card_id")
+  paymentMethod        String?       @map("payment_method")
+  status               String        @default("CONFIRMED")
+  notes                String?
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  category             Category?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  incomeSource         IncomeSource? @relation(fields: [incomeSourceId], references: [id], onDelete: Restrict)
+  originAccount        Account?      @relation("OriginAccount", fields: [originAccountId], references: [id], onDelete: Restrict)
+  destinationAccount   Account?      @relation("DestinationAccount", fields: [destinationAccountId], references: [id], onDelete: Restrict)
+  card                 Card?         @relation(fields: [cardId], references: [id], onDelete: Restrict)
 
-  type            String // expense or income
-  payment_method  String // credit, debit or cash
-
-  user_id         String
-  user            User     @relation(fields: [user_id], references: [id_user])
-
-  category_id     String
-  category        Category @relation(fields: [category_id], references: [id_category])
-
-  card_id         String?
-  card            Card?    @relation(fields: [card_id], references: [id_card])
+  @@index([userId, occurredAt])
+  @@index([categoryId])
+  @@index([incomeSourceId])
+  @@index([originAccountId])
+  @@index([destinationAccountId])
+  @@index([cardId])
 }

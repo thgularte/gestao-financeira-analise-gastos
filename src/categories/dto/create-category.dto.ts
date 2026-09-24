@@ -1,19 +1,26 @@
-import { IsNotEmpty, IsString, IsEnum } from 'class-validator';
-
-export enum TransactionType {
-  INCOME = 'income',
-  EXPENSE = 'expense',
-}
+import {
+  IsBoolean,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+import { CategoryType } from '../../common/enums/financial.enums';
 
 export class CreateCategoryDto {
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @IsEnum(TransactionType, { message: 'Type must be income or expense' })
-  type: TransactionType;
+  @IsEnum(CategoryType)
+  type: CategoryType;
 
-  @IsString()
-  @IsNotEmpty()
-  user_id: string;
+  @IsOptional()
+  @IsUUID()
+  parentId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
 }

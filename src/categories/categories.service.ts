@@ -1,37 +1,72 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
 @Injectable()
 export class CategoriesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async create(createCategoryDto: CreateCategoryDto) {
+  async create(userId: string, dto: CreateCategoryDto) {
+    if (dto.parentId) await this.findOne(userId, dto.parentId);
     return this.prisma.category.create({
-      data: {
-        name: createCategoryDto.name,
-        type: createCategoryDto.type,
-        user_id: createCategoryDto.user_id, // associando ao usuário
-      },
+      data: { ...dto, userId },
     });
   }
 
-  async getCategoriesUser(userId: string) {
+  findAll(userId: string) {
     return this.prisma.category.findMany({
-      where: { user_id: userId }, 
+      where: { userId },
+      include: { children: true },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
-  async update(id: string, updateCategoryDto: UpdateCategoryDto) {
+  async findOne(userId: string, id: string) {
+    const category = await this.prisma.category.findFirst({
+      where: { id, userId },
+    });
+    if (!category) throw new NotFoundException('Categoria não encontrada');
+    return category;
+  }
+
+  async update(userId: string, id: string, dto: UpdateCategoryDto) {
+    await this.findOne(userId, id);
+    if (dto.parentId) {
+      if (dto.parentId === id) {
+        throw new BadRequestException(
+          'Uma categoria não pode ser pai de si mesma',
+        );
+      }
+      let parent = await this.findOne(userId, dto.parentId);
+      while (parent.parentId) {
+        if (parent.parentId === id) {
+          throw new BadRequestException(
+            'A hierarquia de categorias não pode conter ciclos',
+          );
+        }
+        parent = await this.findOne(userId, parent.parentId);
+      }
+    }
     return this.prisma.category.update({
-      where: { id_category: id },
-      data: { ...updateCategoryDto },
+      where: { id },
+      data: dto,
     });
   }
-  async remove(id: string) {
-    return this.prisma.category.delete({
-      where: { id_category: id },
+
+  async remove(userId: string, id: string) {
+    await this.findOne(userId, id);
+    const references = await this.prisma.category.findUnique({
+      where: { id },
+      select: { _count: { select: { transactions: true, children: true } } },
     });
+    const count = references?._count;
+    return count && count.transactions + count.children > 0
+      ? this.prisma.category.update({ where: { id }, data: { active: false } })
+      : this.prisma.category.delete({ where: { id } });
   }
 }

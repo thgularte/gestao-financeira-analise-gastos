@@ -6,32 +6,49 @@ import {
   Patch,
   Param,
   Delete,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CardsService } from './cards.service';
 import { CreateCardDto } from './dto/create-card.dto';
 import { UpdateCardDto } from './dto/update-card.dto';
+import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 
 @Controller('cards')
 export class CardsController {
   constructor(private readonly cardsService: CardsService) {}
 
   @Post()
-  create(@Body() createCardDto: CreateCardDto) {
-    return this.cardsService.create(createCardDto);
+  create(@CurrentUserId() userId: string, @Body() dto: CreateCardDto) {
+    return this.cardsService.create(userId, dto);
   }
 
-  @Get('/:userId')
-  getCardsUser(@Param('userId') userId: string) {
-    return this.cardsService.findCardsUser(userId);
+  @Get()
+  findAll(@CurrentUserId() userId: string) {
+    return this.cardsService.findAll(userId);
+  }
+
+  @Get(':id')
+  findOne(
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.cardsService.findOne(userId, id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateCardDto: UpdateCardDto) {
-    return this.cardsService.update(id, updateCardDto);
+  update(
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCardDto,
+  ) {
+    return this.cardsService.update(userId, id, dto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.cardsService.remove(id);
+  remove(
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.cardsService.remove(userId, id);
   }
 }

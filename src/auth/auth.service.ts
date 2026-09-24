@@ -8,18 +8,18 @@ import { LoginUserDto } from './dto/login-user-dto';
 export class AuthService {
   constructor(
     private usersService: UsersService,
-    private jwtService: JwtService
+    private jwtService: JwtService,
   ) {}
 
   async login(dto: LoginUserDto) {
-
-    const user = await this.usersService.getByEmail(dto.email);
+    const user = await this.usersService.findForAuthentication(dto.email);
     if (!user) throw new UnauthorizedException('Email ou senha inválidos');
 
     const isPasswordValid = await bcrypt.compare(dto.password, user.password);
-    if (!isPasswordValid) throw new UnauthorizedException('Email ou senha inválidos');
+    if (!isPasswordValid)
+      throw new UnauthorizedException('Email ou senha inválidos');
 
-    const payload = { sub: user.id_user, email: user.email };
+    const payload = { sub: user.id, email: user.email };
     const token = this.jwtService.sign(payload);
 
     return { access_token: token };

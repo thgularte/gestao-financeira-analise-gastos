@@ -1,20 +1,43 @@
-import { IsNotEmpty, IsString, IsNumber, Min, Max } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CreateCardDto {
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Limit must be a number with up to 2 decimals' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  institution?: string;
+
+  @IsInt()
   @Min(0)
   limit: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
   @Max(31)
-  closing_day: number; 
+  closingDay: number;
 
-  @IsString()
-  @IsNotEmpty()
-  user_id: string;
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  dueDay: number;
+
+  @IsOptional()
+  @IsUUID()
+  defaultPaymentAccountId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
 }

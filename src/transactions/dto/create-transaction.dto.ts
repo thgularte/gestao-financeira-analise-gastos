@@ -1,45 +1,72 @@
 import {
-  IsNumber,
   IsString,
   IsEnum,
   IsOptional,
-  IsDate,
+  IsISO8601,
+  IsInt,
+  IsNotEmpty,
+  IsPositive,
+  IsUUID,
 } from 'class-validator';
-
-export enum TransactionType {
-  INCOME = 'income',
-  EXPENSE = 'expense',
-}
-
-export enum PaymentMethod {
-  CASH = 'cash',
-  CREDIT = 'credit',
-  DEBIT = 'debit',
-}
+import {
+  ExpenseClassification,
+  PaymentMethod,
+  TransactionStatus,
+  TransactionType,
+} from '../../common/enums/financial.enums';
 
 export class CreateTransactionDto {
   @IsString()
-  title: string;
+  @IsNotEmpty()
+  description: string;
 
-  @IsNumber()
+  @IsInt()
+  @IsPositive()
   amount: number;
 
   @IsEnum(TransactionType)
   type: TransactionType;
 
-  @IsDate()
-  date: Date;
+  @IsISO8601({ strict: true })
+  occurredAt: string;
 
-  @IsString()
-  user_id: string;
+  @IsISO8601({ strict: true })
+  competenceDate: string;
 
-  @IsString()
-  category_id: string;
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+
+  @IsOptional()
+  @IsEnum(ExpenseClassification)
+  classification?: ExpenseClassification;
+
+  @IsOptional()
+  @IsUUID()
+  incomeSourceId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  originAccountId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  destinationAccountId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  cardId?: string;
+
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
+
+  @IsOptional()
+  @IsEnum(TransactionStatus)
+  status?: TransactionStatus;
 
   @IsOptional()
   @IsString()
-  card_id?: string;
-
-  @IsString()
-  payment_method: PaymentMethod;
+  @IsNotEmpty()
+  notes?: string;
 }

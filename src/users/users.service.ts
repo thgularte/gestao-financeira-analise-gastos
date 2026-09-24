@@ -5,60 +5,59 @@ import {
 } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
+
+  private readonly publicSelect = {
+    id: true,
+    name: true,
+    email: true,
+    createdAt: true,
+    updatedAt: true,
+  } as const;
 
   async create(dto: CreateUserDto) {
     const hashPassword = await bcrypt.hash(dto.password, 10);
-    return await this.prisma.user.create({
+    return this.prisma.user.create({
       data: {
         name: dto.name,
         email: dto.email,
         password: hashPassword,
-        fixed_income: dto.fixed_income,
       },
+      select: this.publicSelect,
     });
   }
 
-  async getAll() {
-    return await this.prisma.user.findMany();
-  }
-
-  async getId(id: string) {
-    return await this.prisma.user.findUnique({
-      where: {
-        id_user: id,
-      },
-      include: {
-        cards: true,
-        categories: true,
-        transactions: true,
-      },
+  async getProfile(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: this.publicSelect,
     });
+    if (!user) throw new NotFoundException('Usuário não encontrado');
+    return user;
   }
 
-  async getByEmail(email: string) {
-    return await this.prisma.user.findUnique({
-      where: { email: email },
+  findForAuthentication(email: string) {
+    return this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, password: true },
     });
   }
 
   async update(id: string, updateUserDto: UpdateUserDto) {
     const userExists = await this.prisma.user.findUnique({
-      where: {
-        id_user: id,
-      },
+      where: { id },
     });
 
     if (!userExists) {
       throw new NotFoundException('Usuário não encontrado');
     }
 
-    const dataToUpdate: any = { ...updateUserDto };
+    const dataToUpdate: UpdateUserDto = { ...updateUserDto };
 
     if (updateUserDto.password) {
       const isSamePassword = await bcrypt.compare(
@@ -76,19 +75,18 @@ export class UsersService {
       dataToUpdate.password = newHashPassword;
     }
 
-    return await this.prisma.user.update({
-      where: {
-        id_user: id,
-      },
+    return this.prisma.user.update({
+      where: { id },
       data: dataToUpdate,
+      select: this.publicSelect,
     });
   }
 
   async delete(id: string) {
-    return await this.prisma.user.delete({
-      where: {
-        id_user: id,
-      },
+    await this.getProfile(id);
+    return this.prisma.user.delete({
+      where: { id },
+      select: this.publicSelect,
     });
   }
 }
