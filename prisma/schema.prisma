@@ -19,6 +19,7 @@ model User {
   incomeSources IncomeSource[]
   cards         Card[]
   transactions  Transaction[]
+  expenseReservations ExpenseReservation[]
 }
 
 model Account {
@@ -36,6 +37,7 @@ model Account {
   originTransactions      Transaction[] @relation("OriginAccount")
   destinationTransactions Transaction[] @relation("DestinationAccount")
   defaultForCards         Card[]        @relation("DefaultPaymentAccount")
+  expenseReservations     ExpenseReservation[]
 
   @@index([userId])
 }
@@ -72,6 +74,7 @@ model Category {
   parent       Category?     @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children     Category[]    @relation("CategoryHierarchy")
   transactions Transaction[]
+  expenseReservations ExpenseReservation[]
 
   @@index([userId])
   @@index([parentId])
@@ -111,6 +114,7 @@ model Transaction {
   originAccountId      String?       @map("origin_account_id")
   destinationAccountId String?       @map("destination_account_id")
   cardId               String?       @map("card_id")
+  expenseReservationId String?       @map("expense_reservation_id")
   paymentMethod        String?       @map("payment_method")
   status               String        @default("CONFIRMED")
   notes                String?
@@ -122,6 +126,7 @@ model Transaction {
   originAccount        Account?      @relation("OriginAccount", fields: [originAccountId], references: [id], onDelete: Restrict)
   destinationAccount   Account?      @relation("DestinationAccount", fields: [destinationAccountId], references: [id], onDelete: Restrict)
   card                 Card?         @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  expenseReservation   ExpenseReservation? @relation(fields: [expenseReservationId], references: [id], onDelete: Restrict)
 
   @@index([userId, occurredAt])
   @@index([categoryId])
@@ -129,4 +134,28 @@ model Transaction {
   @@index([originAccountId])
   @@index([destinationAccountId])
   @@index([cardId])
+  @@index([expenseReservationId])
+}
+
+model ExpenseReservation {
+  id             String        @id @default(uuid()) @map("id_expense_reservation")
+  userId         String        @map("user_id")
+  description    String
+  reservedAmount Int           @map("reserved_amount")
+  dueDate        DateTime      @map("due_date")
+  accountId      String        @map("account_id")
+  categoryId     String?       @map("category_id")
+  status         String        @default("OPEN")
+  notes          String?
+  settledAt      DateTime?     @map("settled_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  account        Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category       Category?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  transactions   Transaction[]
+
+  @@index([userId, dueDate])
+  @@index([accountId])
+  @@index([categoryId])
 }
