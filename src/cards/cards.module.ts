@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
+import { CardsController, CardStatementsController } from './cards.controller';
+import { CardsRepository } from './cards.repository';
 import { CardsService } from './cards.service';
-import { CardsController } from './cards.controller';
-import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
-  imports: [PrismaModule],
-  controllers: [CardsController],
-  providers: [CardsService],
+  controllers: [CardsController, CardStatementsController],
+  providers: [CardsService, CardsRepository],
 })
 export class CardsModule {}

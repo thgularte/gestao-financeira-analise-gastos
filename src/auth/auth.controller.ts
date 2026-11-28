@@ -1,15 +1,80 @@
-import { Controller, Post, Body } from '@nestjs/common';
-import { AuthService } from './auth.service';
-import { LoginUserDto } from './dto/login-user-dto';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentUserEmail } from '../common/decorators/current-user-email.decorator';
+import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import {
+  SignUpResponseDto,
+  TokenResponseDto,
+  UserResponseDto,
+} from '../common/openapi/phase1-response.dto';
+import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
+import { AuthService } from './auth.service';
+import { RefreshDto, SignInDto, SignOutDto, SignUpDto } from './dto/auth.dto';
 
-@Controller('auth')
+@ApiTags('auth')
+@ApiCommonErrors()
+@Controller({ path: 'auth', version: '1' })
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly auth: AuthService) {}
 
-  @Post('login')
+  @Post('sign-up')
   @Public()
-  async login(@Body() dto: LoginUserDto) {
-    return this.authService.login(dto);
+  @ApiOperation({ summary: 'Cria usuário em public.app_users' })
+  @ApiCreatedResponse({ type: SignUpResponseDto })
+  signUp(@Body() dto: SignUpDto) {
+    return this.auth.signUp(dto);
+  }
+
+  @Post('sign-in')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Autentica por e-mail e senha e emite tokens' })
+  @ApiOkResponse({ type: TokenResponseDto })
+  signIn(@Body() dto: SignInDto) {
+    return this.auth.signIn(dto);
+  }
+
+  @Post('refresh')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Rotaciona um refresh token de uso único' })
+  @ApiOkResponse({ type: TokenResponseDto })
+  refresh(@Body() dto: RefreshDto) {
+    return this.auth.refresh(dto.refreshToken);
+  }
+
+  @Post('sign-out')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Revoga o refresh token da sessão atual' })
+  @ApiNoContentResponse()
+  async signOut(
+    @CurrentUserId() userId: string,
+    @Body() dto: SignOutDto,
+  ): Promise<void> {
+    await this.auth.signOut(userId, dto.refreshToken);
+  }
+
+  @Get('me')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Retorna a identidade autenticada pelo JWT' })
+  @ApiOkResponse({ type: UserResponseDto })
+  me(@CurrentUserId() userId: string, @CurrentUserEmail() email: string) {
+    return this.auth.me(userId, email);
   }
 }

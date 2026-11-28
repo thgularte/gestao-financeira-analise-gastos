@@ -1,36 +1,39 @@
 import {
-  IsBoolean,
   IsEnum,
-  IsISO8601,
   IsInt,
-  IsNotEmpty,
   IsOptional,
   IsString,
+  Length,
+  Max,
+  Min,
 } from 'class-validator';
-import { AccountType } from '../../common/enums/financial.enums';
+import { IsCivilDate } from '../../common/dates/civil-date';
+
+export enum AccountType {
+  CHECKING = 'CHECKING',
+  DIGITAL = 'DIGITAL',
+  CASH = 'CASH',
+  INVESTMENT = 'INVESTMENT',
+}
 
 export class CreateAccountDto {
   @IsString()
-  @IsNotEmpty()
-  name: string;
+  @Length(1, 120)
+  name!: string;
 
   @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  institution?: string;
+  @Length(1, 120)
+  institutionName?: string | null;
 
   @IsEnum(AccountType)
-  type: AccountType;
+  accountType!: AccountType;
 
-  @IsOptional()
   @IsInt()
-  initialBalance?: number;
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  initialBalanceCents!: number;
 
-  @IsOptional()
-  @IsISO8601({ strict: true })
-  initialBalanceDate?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  active?: boolean;
+  @IsCivilDate()
+  initialBalanceDate!: string;
 }

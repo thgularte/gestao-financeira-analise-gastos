@@ -1,57 +1,95 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateCardDto } from './dto/create-card.dto';
-import { UpdateCardDto } from './dto/update-card.dto';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { assertSafeCents } from '../common/money/money';
+import { CardsRepository } from './cards.repository';
+import { CreateCardDto, UpdateCardMetadataDto } from './dto/card.dto';
+import {
+  CancelCreditPurchaseDto,
+  CorrectCreditPurchaseStructureDto,
+  CreditPurchaseDto,
+  InProgressCreditPurchaseDto,
+  PurchaseDetailsDto,
+} from './dto/credit-purchase.dto';
 
 @Injectable()
 export class CardsService {
-  constructor(private readonly prisma: PrismaService) {}
-
-  private async validateDefaultAccount(userId: string, accountId?: string) {
-    if (!accountId) return;
-    const account = await this.prisma.account.findFirst({
-      where: { id: accountId, userId },
-      select: { id: true },
-    });
-    if (!account) throw new NotFoundException('Conta padrão não encontrada');
+  constructor(private readonly repository: CardsRepository) {}
+  list(userId: string, active?: boolean) {
+    return this.repository.list(userId, active);
   }
-
-  async create(userId: string, dto: CreateCardDto) {
-    await this.validateDefaultAccount(userId, dto.defaultPaymentAccountId);
-    return this.prisma.card.create({
-      data: { ...dto, userId },
-    });
+  create(userId: string, d: CreateCardDto) {
+    if (d.creditLimitCents !== null && d.creditLimitCents !== undefined)
+      assertSafeCents(d.creditLimitCents, 'creditLimitCents');
+    return this.repository.create(userId, d);
   }
-
-  findAll(userId: string) {
-    return this.prisma.card.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-    });
+  update(userId: string, id: string, d: UpdateCardMetadataDto) {
+    return this.repository.update(userId, id, d);
   }
-
-  async findOne(userId: string, id: string) {
-    const card = await this.prisma.card.findFirst({ where: { id, userId } });
-    if (!card) throw new NotFoundException('Cartão não encontrado');
-    return card;
+  archive(userId: string, id: string) {
+    return this.repository.setActive(userId, id, false);
   }
-
-  async update(userId: string, id: string, dto: UpdateCardDto) {
-    await this.findOne(userId, id);
-    await this.validateDefaultAccount(userId, dto.defaultPaymentAccountId);
-    return this.prisma.card.update({
-      where: { id },
-      data: dto,
-    });
+  reactivate(userId: string, id: string) {
+    return this.repository.setActive(userId, id, true);
   }
-
-  async remove(userId: string, id: string) {
-    await this.findOne(userId, id);
-    const transactionCount = await this.prisma.transaction.count({
-      where: { userId, cardId: id },
-    });
-    return transactionCount > 0
-      ? this.prisma.card.update({ where: { id }, data: { active: false } })
-      : this.prisma.card.delete({ where: { id } });
+  createPurchase(userId: string, cardId: string, d: CreditPurchaseDto) {
+    this.validateSchedule(d.totalAmountCents, d.installmentCount);
+    return this.repository.createPurchase(userId, cardId, d);
+  }
+  createInProgress(
+    userId: string,
+    cardId: string,
+    d: InProgressCreditPurchaseDto,
+  ) {
+    this.validateSchedule(d.totalAmountCents, d.installmentCount);
+    if (d.paidInstallmentCount >= d.installmentCount)
+      throw new BadRequestException(
+        'Todas as parcelas já foram pagas; não há parcelas pendentes para acompanhar.',
+      );
+    return this.repository.createInProgress(userId, cardId, d);
+  }
+  correctStructure(
+    userId: string,
+    id: string,
+    d: CorrectCreditPurchaseStructureDto,
+  ) {
+    this.validateSchedule(d.totalAmountCents, d.installmentCount);
+    return this.repository.correctStructure(userId, id, d);
+  }
+  cancelPurchase(userId: string, id: string, d: CancelCreditPurchaseDto) {
+    return this.repository.cancelPurchase(userId, id, d);
+  }
+  updatePurchaseDetails(userId: string, id: string, d: PurchaseDetailsDto) {
+    return this.repository.updatePurchaseDetails(userId, id, d);
+  }
+  listCancelled(userId: string) {
+    return this.repository.listCancelled(userId);
+  }
+  listInstallments(userId: string, month: string) {
+    return this.repository.listInstallments(userId, month);
+  }
+  listStatements(userId: string, today: string) {
+    return this.repository.listStatements(userId, today);
+  }
+  payStatement(
+    userId: string,
+    id: string,
+    sourceAccountId: string,
+    amountCents: number,
+    paymentDate: string,
+  ) {
+    assertSafeCents(amountCents);
+    return this.repository.payStatement(
+      userId,
+      id,
+      sourceAccountId,
+      amountCents,
+      paymentDate,
+    );
+  }
+  private validateSchedule(total: number, count: number) {
+    assertSafeCents(total, 'totalAmountCents');
+    if (!Number.isSafeInteger(count) || count < 1 || count > total)
+      throw new BadRequestException(
+        'A quantidade de parcelas deve ser positiva e não pode exceder o valor em centavos.',
+      );
   }
 }

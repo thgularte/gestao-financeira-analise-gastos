@@ -1,0 +1,199 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Put,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
+import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
+import {
+  CreateInvestmentMovementDto,
+  CreateValuationDto,
+  CorrectInvestmentMovementDto,
+  InvestmentActionDto,
+  InvestmentCreateDto,
+  InvestmentListQueryDto,
+  InvestmentMetadataDto,
+  UpdateValuationDto,
+} from './dto/investment.dto';
+import { InvestmentsService } from './investments.service';
+
+class InvestmentResponseDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) userId!: string;
+  @ApiProperty({ format: 'uuid' }) accountId!: string;
+  @ApiProperty() name!: string;
+  @ApiPropertyOptional({ nullable: true }) description!: string | null;
+  @ApiProperty() isActive!: boolean;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiPropertyOptional({ format: 'date-time', nullable: true }) archivedAt!:
+    | string
+    | null;
+}
+class ValuationResponseDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) userId!: string;
+  @ApiProperty({ format: 'uuid' }) investmentId!: string;
+  @ApiProperty({ format: 'date' }) valuationDate!: string;
+  @ApiProperty({ type: 'integer', format: 'int64' })
+  observedBalanceCents!: number;
+  @ApiPropertyOptional({ nullable: true }) notes!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiPropertyOptional({ format: 'date-time', nullable: true }) cancelledAt!:
+    | string
+    | null;
+}
+class InvestmentMovementResponseDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) userId!: string;
+  @ApiProperty({ enum: ['INVESTMENT_TRANSFER'] }) transactionType!: string;
+  @ApiProperty({ format: 'date' }) transactionDate!: string;
+  @ApiProperty() description!: string;
+  @ApiProperty({ type: 'integer', format: 'int64' }) amountCents!: number;
+  @ApiPropertyOptional({ format: 'uuid', nullable: true }) sourceAccountId!:
+    | string
+    | null;
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  destinationAccountId!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiPropertyOptional({ format: 'date-time', nullable: true }) cancelledAt!:
+    | string
+    | null;
+}
+
+@ApiTags('investments')
+@ApiBearerAuth()
+@ApiCommonErrors()
+@Controller({ path: 'investments', version: '1' })
+export class InvestmentsController {
+  constructor(private readonly service: InvestmentsService) {}
+  @Get()
+  @ApiOperation({ summary: 'Lista investimentos ativos' })
+  @ApiQuery({ name: 'active', required: false, enum: ['true'] })
+  @ApiOkResponse({ type: [InvestmentResponseDto] })
+  list(@CurrentUserId() uid: string, @Query() query: InvestmentListQueryDto) {
+    return this.service.listActive(uid, query.active);
+  }
+  @Post()
+  @ApiOperation({
+    summary: 'Cria investimento associado a uma conta INVESTMENT',
+  })
+  @ApiCreatedResponse({ type: InvestmentResponseDto })
+  create(@CurrentUserId() uid: string, @Body() dto: InvestmentCreateDto) {
+    return this.service.create(uid, dto);
+  }
+  @Patch(':id')
+  @ApiOperation({ summary: 'Atualiza metadados do investimento' })
+  @ApiOkResponse({ type: InvestmentResponseDto })
+  update(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InvestmentMetadataDto,
+  ) {
+    return this.service.update(uid, id, dto);
+  }
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Exclui investimento sem histórico' })
+  @ApiNoContentResponse()
+  delete(@CurrentUserId() uid: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.delete(uid, id);
+  }
+  @Get(':id/valuations')
+  @ApiOkResponse({ type: [ValuationResponseDto] })
+  valuations(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.valuations(uid, id);
+  }
+  @Post(':id/valuations')
+  @ApiCreatedResponse({ type: ValuationResponseDto })
+  createValuation(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateValuationDto,
+  ) {
+    return this.service.createValuation(uid, id, dto);
+  }
+  @Get('valuations/active')
+  @ApiOkResponse({ type: [ValuationResponseDto] })
+  activeValuations(@CurrentUserId() uid: string) {
+    return this.service.activeValuations(uid);
+  }
+  @Put('valuations/:id')
+  @ApiOkResponse({ type: ValuationResponseDto })
+  updateValuation(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateValuationDto,
+  ) {
+    return this.service.updateValuation(uid, id, dto);
+  }
+  @Delete('valuations/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBody({ type: InvestmentActionDto, required: false })
+  @ApiNoContentResponse()
+  deleteValuation(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto?: InvestmentActionDto,
+  ) {
+    return this.service.deleteValuation(uid, id, dto?.reason ?? undefined);
+  }
+  @Get('movements/active')
+  @ApiOkResponse({ type: [InvestmentMovementResponseDto] })
+  activeMovements(@CurrentUserId() uid: string) {
+    return this.service.activeMovements(uid);
+  }
+  @Post('movements')
+  @ApiCreatedResponse({ type: InvestmentMovementResponseDto })
+  createMovement(
+    @CurrentUserId() uid: string,
+    @Body() dto: CreateInvestmentMovementDto,
+  ) {
+    return this.service.createMovement(uid, dto);
+  }
+  @Put('movements/:id')
+  @ApiOkResponse({ type: InvestmentMovementResponseDto })
+  correctMovement(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CorrectInvestmentMovementDto,
+  ) {
+    return this.service.correctMovement(uid, id, dto);
+  }
+  @Post('movements/:id/cancel')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBody({ type: InvestmentActionDto, required: false })
+  @ApiNoContentResponse()
+  cancelMovement(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto?: InvestmentActionDto,
+  ) {
+    return this.service.cancelMovement(uid, id, dto?.reason ?? undefined);
+  }
+}

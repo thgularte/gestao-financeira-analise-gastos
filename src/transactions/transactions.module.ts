@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
-import { TransactionsService } from './transactions.service';
+import { DatabaseModule } from '../common/database/database.module';
 import { TransactionsController } from './transactions.controller';
-import { PrismaModule } from '../prisma/prisma.module';
+import { TransactionsRepository } from './transactions.repository';
+import { TransactionsService } from './transactions.service';
+
 @Module({
-  imports: [PrismaModule],
+  imports: [DatabaseModule],
   controllers: [TransactionsController],
-  providers: [TransactionsService],
+  providers: [TransactionsRepository, TransactionsService],
 })
 export class TransactionsModule {}

@@ -1,0 +1,27 @@
+export enum TransactionType {
+  INCOME = 'INCOME',
+  EXPENSE = 'EXPENSE',
+  TRANSFER = 'TRANSFER',
+  CARD_PAYMENT = 'CARD_PAYMENT',
+  INVESTMENT_TRANSFER = 'INVESTMENT_TRANSFER',
+  LOAN_DISBURSEMENT = 'LOAN_DISBURSEMENT',
+  LOAN_REPAYMENT = 'LOAN_REPAYMENT',
+  DEBT_PAYMENT = 'DEBT_PAYMENT',
+}
+
+export enum PaymentMethod {
+  PIX = 'PIX',
+  DEBIT = 'DEBIT',
+  BOLETO = 'BOLETO',
+  CASH = 'CASH',
+  CREDIT_CARD = 'CREDIT_CARD',
+  OTHER = 'OTHER',
+}
+
+export enum ExpensePaymentMethod {
+  PIX = 'PIX',
+  DEBIT = 'DEBIT',
+  BOLETO = 'BOLETO',
+  CASH = 'CASH',
+  OTHER = 'OTHER',
+}

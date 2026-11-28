@@ -1,26 +1,12 @@
-import {
-  IsBoolean,
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-} from 'class-validator';
-import { CategoryType } from '../../common/enums/financial.enums';
+import { IsOptional, IsString, Length } from 'class-validator';
 
 export class CreateCategoryDto {
   @IsString()
-  @IsNotEmpty()
-  name: string;
-
-  @IsEnum(CategoryType)
-  type: CategoryType;
+  @Length(1, 120)
+  name!: string;
 
   @IsOptional()
-  @IsUUID()
-  parentId?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  active?: boolean;
+  @IsString()
+  @Length(1, 500)
+  description?: string | null;
 }

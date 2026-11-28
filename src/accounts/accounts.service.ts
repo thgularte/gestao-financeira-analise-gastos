@@ -1,83 +1,29 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { Injectable } from '@nestjs/common';
+import { AccountsRepository } from './accounts.repository';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
 @Injectable()
 export class AccountsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly repository: AccountsRepository) {}
+
+  list(userId: string, activeOnly: boolean) {
+    return this.repository.list(userId, activeOnly);
+  }
+
+  listBalanceTransactions(userId: string) {
+    return this.repository.listBalanceTransactions(userId);
+  }
 
   create(userId: string, dto: CreateAccountDto) {
-    return this.prisma.account.create({
-      data: {
-        userId,
-        name: dto.name,
-        institution: dto.institution,
-        type: dto.type,
-        initialBalance: dto.initialBalance,
-        initialBalanceDate: dto.initialBalanceDate
-          ? new Date(dto.initialBalanceDate)
-          : undefined,
-        active: dto.active,
-      },
-    });
+    return this.repository.create(userId, dto);
   }
 
-  findAll(userId: string) {
-    return this.prisma.account.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-    });
+  update(userId: string, id: string, dto: UpdateAccountDto) {
+    return this.repository.update(userId, id, dto);
   }
 
-  async findOne(userId: string, id: string) {
-    const account = await this.prisma.account.findFirst({
-      where: { id, userId },
-    });
-    if (!account) throw new NotFoundException('Conta não encontrada');
-    return account;
-  }
-
-  async update(userId: string, id: string, dto: UpdateAccountDto) {
-    await this.findOne(userId, id);
-    return this.prisma.account.update({
-      where: { id },
-      data: {
-        ...dto,
-        initialBalanceDate: dto.initialBalanceDate
-          ? new Date(dto.initialBalanceDate)
-          : undefined,
-      },
-    });
-  }
-
-  async remove(userId: string, id: string) {
-    await this.findOne(userId, id);
-    const references = await this.prisma.account.findUnique({
-      where: { id },
-      select: {
-        _count: {
-          select: {
-            originTransactions: true,
-            destinationTransactions: true,
-            defaultForCards: true,
-          },
-        },
-      },
-    });
-    const count = references?._count;
-    if (
-      count &&
-      count.originTransactions +
-        count.destinationTransactions +
-        count.defaultForCards >
-        0
-    ) {
-      return this.prisma.account.update({
-        where: { id },
-        data: { active: false },
-      });
-    }
-    return this.prisma.account.delete({ where: { id } });
+  deleteIfUnused(userId: string, id: string) {
+    return this.repository.deleteIfUnused(userId, id);
   }
 }
