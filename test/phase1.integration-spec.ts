@@ -12,6 +12,7 @@ import { AppModule } from '../src/app.module';
 import { DatabaseService } from '../src/common/database/database.service';
 import { setupOpenApi } from '../src/openapi';
 import request from 'supertest';
+import { Pool } from 'pg';
 
 jest.setTimeout(30000);
 
@@ -45,6 +46,22 @@ describe('Finance API phase 1 (PostgreSQL integration)', () => {
     await app.init();
     database = app.get(DatabaseService);
     await database.query('SELECT 1');
+    const databaseIdentity = await database.query<{
+      database: string;
+      server_address: string | null;
+    }>(
+      'SELECT current_database() AS database, inet_server_addr()::text AS server_address',
+    );
+    if (
+      databaseIdentity.rows[0].database !== 'db_finance_app_teste' ||
+      !['127.0.0.1/32', '::1/128'].includes(
+        databaseIdentity.rows[0].server_address ?? '',
+      )
+    ) {
+      throw new Error(
+        'Integration test connection is not the local test database.',
+      );
+    }
 
     const signupA = await request(app.getHttpServer())
       .post('/api/v1/auth/sign-up')
@@ -70,6 +87,14 @@ describe('Finance API phase 1 (PostgreSQL integration)', () => {
   });
 
   afterAll(async () => {
+    if (database) {
+      await database.query(
+        'DROP TRIGGER IF EXISTS phase1_fail_account_delete_after_log ON public.accounts',
+      );
+      await database.query(
+        'DROP FUNCTION IF EXISTS public.phase1_fail_account_delete_after_log()',
+      );
+    }
     const ids = [userA?.id, userB?.id].filter(
       (id): id is string => typeof id === 'string',
     );
@@ -280,6 +305,147 @@ describe('Finance API phase 1 (PostgreSQL integration)', () => {
       .delete(`/api/v1/accounts/${disposable.body.id}`)
       .set(auth(tokenA))
       .expect(204);
+    const deletionLogs = await database.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM public.financial_change_log
+       WHERE user_id = $1 AND entity_type = 'ACCOUNT' AND entity_id = $2 AND action = 'DELETE'`,
+      [userA.id, disposable.body.id],
+    );
+    expect(deletionLogs.rows[0].count).toBe('1');
+    const blockedLogs = await database.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM public.financial_change_log
+       WHERE user_id = $1 AND entity_type = 'ACCOUNT' AND entity_id = $2 AND action = 'DELETE'`,
+      [userA.id, balanceAccount.body.id],
+    );
+    expect(blockedLogs.rows[0].count).toBe('0');
+  });
+
+  it('rolls back the account deletion and its audit when the physical delete fails', async () => {
+    await database.query(`
+      CREATE OR REPLACE FUNCTION public.phase1_fail_account_delete_after_log()
+      RETURNS trigger LANGUAGE plpgsql AS $body$
+      BEGIN
+        IF OLD.name = 'rollback-delete-fixture' THEN
+          RAISE EXCEPTION 'forced account delete failure';
+        END IF;
+        RETURN OLD;
+      END;
+      $body$;
+      DROP TRIGGER IF EXISTS phase1_fail_account_delete_after_log ON public.accounts;
+      CREATE TRIGGER phase1_fail_account_delete_after_log
+      BEFORE DELETE ON public.accounts FOR EACH ROW
+      EXECUTE FUNCTION public.phase1_fail_account_delete_after_log();
+    `);
+    try {
+      const fixture = await request(app.getHttpServer())
+        .post('/api/v1/accounts')
+        .set(auth(tokenA))
+        .send({
+          name: 'rollback-delete-fixture',
+          accountType: 'DIGITAL',
+          initialBalanceCents: 0,
+          initialBalanceDate: '2026-11-01',
+        })
+        .expect(201);
+      await request(app.getHttpServer())
+        .delete(`/api/v1/accounts/${fixture.body.id}`)
+        .set(auth(tokenA))
+        .expect(409);
+      const state = await database.query<{
+        account_count: string;
+        delete_count: string;
+      }>(
+        `SELECT
+           (SELECT count(*)::text FROM public.accounts WHERE id = $2 AND user_id = $1) AS account_count,
+           (SELECT count(*)::text FROM public.financial_change_log WHERE user_id = $1 AND entity_id = $2 AND action = 'DELETE') AS delete_count`,
+        [userA.id, fixture.body.id],
+      );
+      expect(state.rows[0]).toEqual({ account_count: '1', delete_count: '0' });
+    } finally {
+      await database.query(
+        'DROP TRIGGER IF EXISTS phase1_fail_account_delete_after_log ON public.accounts',
+      );
+      await database.query(
+        'DROP FUNCTION IF EXISTS public.phase1_fail_account_delete_after_log()',
+      );
+    }
+  });
+
+  it('serializes concurrent account deletes across independent PostgreSQL sessions', async () => {
+    const fixture = await request(app.getHttpServer())
+      .post('/api/v1/accounts')
+      .set(auth(tokenA))
+      .send({
+        name: 'concurrent-delete-fixture',
+        accountType: 'DIGITAL',
+        initialBalanceCents: 0,
+        initialBalanceDate: '2026-11-01',
+      })
+      .expect(201);
+    const pool = new Pool({
+      host: process.env.DATABASE_HOST,
+      port: Number(process.env.DATABASE_PORT || 5432),
+      database: process.env.DATABASE_NAME,
+      user: process.env.DATABASE_USER,
+      password: process.env.DATABASE_PASSWORD || '',
+      ssl: process.env.DATABASE_SSL === 'true',
+      max: 2,
+    });
+    const first = await pool.connect();
+    const second = await pool.connect();
+    let firstTransactionOpen = false;
+    let secondTransactionOpen = false;
+    let duplicateAttempt: Promise<unknown> | undefined;
+    try {
+      expect(first).not.toBe(second);
+      await first.query('BEGIN');
+      firstTransactionOpen = true;
+      await first.query("SELECT set_config('app.user_id', $1, true)", [
+        userA.id,
+      ]);
+      await first.query('SELECT public.delete_account_if_unused($1)', [
+        fixture.body.id,
+      ]);
+
+      await second.query('BEGIN');
+      secondTransactionOpen = true;
+      await second.query("SELECT set_config('app.user_id', $1, true)", [
+        userA.id,
+      ]);
+      const secondPid = await second.query<{ pid: number }>(
+        'SELECT pg_backend_pid() AS pid',
+      );
+      const firstPid = await first.query<{ pid: number }>(
+        'SELECT pg_backend_pid() AS pid',
+      );
+      expect(secondPid.rows[0].pid).not.toBe(firstPid.rows[0].pid);
+      let secondFinished = false;
+      duplicateAttempt = second
+        .query('SELECT public.delete_account_if_unused($1)', [fixture.body.id])
+        .finally(() => {
+          secondFinished = true;
+        });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(secondFinished).toBe(false);
+      await first.query('COMMIT');
+      firstTransactionOpen = false;
+      await expect(duplicateAttempt).rejects.toMatchObject({ code: 'P0001' });
+      await second.query('ROLLBACK');
+      secondTransactionOpen = false;
+
+      const deletionLogs = await database.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM public.financial_change_log
+         WHERE user_id = $1 AND entity_type = 'ACCOUNT' AND entity_id = $2 AND action = 'DELETE'`,
+        [userA.id, fixture.body.id],
+      );
+      expect(deletionLogs.rows[0].count).toBe('1');
+    } finally {
+      if (firstTransactionOpen) await first.query('ROLLBACK');
+      if (duplicateAttempt) await duplicateAttempt.catch(() => undefined);
+      if (secondTransactionOpen) await second.query('ROLLBACK');
+      first.release();
+      second.release();
+      await pool.end();
+    }
   });
 
   it('isolates categories, supports lifecycle, and blocks deletion while referenced', async () => {
