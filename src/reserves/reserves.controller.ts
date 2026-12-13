@@ -36,6 +36,7 @@ import {
 } from './dto/reserve.dto';
 import { ReservesService } from './reserves.service';
 import { ReservesPageQueryDto } from './dto/reserves-page-query.dto';
+import { ReserveMovementsPageQueryDto } from './dto/reserve-movements-page-query.dto';
 
 class ReserveResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -70,6 +71,14 @@ class ReservePageDto {
   total!: number;
   @ApiProperty({ type: [ReserveSummaryResponseDto] })
   entries!: ReserveSummaryResponseDto[];
+}
+class ReserveMovementPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: () => [MovementResponseDto] })
+  entries!: MovementResponseDto[];
 }
 class MovementResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -207,6 +216,19 @@ export class ReservesController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.service.movements(uid, id);
+  }
+
+  @Get(':id/movements/page')
+  @ApiOperation({
+    summary: 'Lista movimentos da reserva com paginação aditiva',
+  })
+  @ApiOkResponse({ type: ReserveMovementPageDto })
+  movementsPage(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ReserveMovementsPageQueryDto,
+  ) {
+    return this.service.movementsPage(uid, id, query);
   }
 }
 

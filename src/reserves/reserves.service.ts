@@ -45,6 +45,9 @@ export class ReservesService {
   movements(userId: string, id: string) {
     return this.repository.listMovements(userId, id);
   }
+  movementsPage(userId: string, id: string, query: PaginationQueryDto) {
+    return this.repository.listMovementsPage(userId, id, query);
+  }
   correct(
     userId: string,
     id: string,

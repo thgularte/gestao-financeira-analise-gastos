@@ -197,6 +197,42 @@ export class ReservesRepository {
     });
   }
 
+  listMovementsPage(
+    userId: string,
+    reserveId: string,
+    query: PaginationQueryDto,
+  ) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const owner = await client.query(
+        'SELECT id FROM public.reserves WHERE user_id=$1 AND id=$2',
+        [userId, reserveId],
+      );
+      if (!owner.rowCount)
+        throw new NotFoundException('Reserva não encontrada.');
+      const offset = query.page * query.pageSize;
+      const [count, result] = await Promise.all([
+        client.query<{ total: string }>(
+          `SELECT COUNT(*)::text AS total FROM public.reserve_movements
+           WHERE user_id=$1 AND reserve_id=$2`,
+          [userId, reserveId],
+        ),
+        client.query<ReserveMovementRow>(
+          `SELECT ${movementColumns} FROM public.reserve_movements
+           WHERE user_id=$1 AND reserve_id=$2
+           ORDER BY movement_date DESC,created_at DESC,id ASC
+           LIMIT $3 OFFSET $4`,
+          [userId, reserveId, query.pageSize, offset],
+        ),
+      ]);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapReserveMovement),
+      };
+    });
+  }
+
   async correctMovement(
     userId: string,
     id: string,
