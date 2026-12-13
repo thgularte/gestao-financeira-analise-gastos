@@ -27,7 +27,7 @@ export class CreateTransferDto {
 }
 
 export class CorrectTransferDto extends CreateTransferDto {
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   reason?: string | null;

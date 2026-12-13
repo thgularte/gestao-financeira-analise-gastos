@@ -27,6 +27,7 @@ import {
   CreateTransferDto,
   CorrectTransferDto,
 } from './dto/create-transfer.dto';
+import { PaymentMethod, TransactionType } from './dto/transaction.enums';
 import {
   MonthQueryDto,
   TransactionHistoryQueryDto,
@@ -36,35 +37,52 @@ import { TransactionsService } from './transactions.service';
 class TransactionResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() userId!: string;
-  @ApiProperty() transactionType!: string;
-  @ApiProperty({ example: '2026-11-21' }) transactionDate!: string;
+  @ApiProperty({ enum: TransactionType }) transactionType!: TransactionType;
+  @ApiProperty({ format: 'date', example: '2026-11-21' })
+  transactionDate!: string;
   @ApiProperty() description!: string;
-  @ApiProperty({ example: 12345 }) amountCents!: number;
-  @ApiProperty({ nullable: true }) categoryId!: string | null;
-  @ApiProperty({ nullable: true }) isEssential!: boolean | null;
-  @ApiProperty({ nullable: true }) paymentMethod!: string | null;
-  @ApiProperty({ nullable: true }) sourceAccountId!: string | null;
-  @ApiProperty({ nullable: true }) destinationAccountId!: string | null;
-  @ApiProperty({ nullable: true }) incomeSourceId!: string | null;
-  @ApiProperty({ nullable: true }) workProject!: string | null;
-  @ApiProperty({ nullable: true }) notes!: string | null;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiProperty({ format: 'date-time', nullable: true }) cancelledAt!:
+  @ApiProperty({ type: 'integer', format: 'int64', minimum: 1, example: 12345 })
+  amountCents!: number;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) categoryId!:
     | string
     | null;
+  @ApiProperty({ type: Boolean, nullable: true }) isEssential!: boolean | null;
+  @ApiProperty({ enum: PaymentMethod, nullable: true })
+  paymentMethod!: PaymentMethod | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  sourceAccountId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  destinationAccountId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  incomeSourceId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) workProject!: string | null;
+  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  cancelledAt!: string | null;
 }
 
 class HistoryEntryResponseDto {
   @ApiProperty({ type: TransactionResponseDto })
   transaction!: TransactionResponseDto;
-  @ApiProperty({ nullable: true }) budgetPeriodId!: string | null;
-  @ApiProperty({ nullable: true }) reserveId!: string | null;
-  @ApiProperty({ nullable: true }) reserveUseAmountCents!: number | null;
-  @ApiProperty({ nullable: true }) categoryName!: string | null;
-  @ApiProperty({ nullable: true }) sourceAccountName!: string | null;
-  @ApiProperty({ nullable: true }) destinationAccountName!: string | null;
-  @ApiProperty({ nullable: true }) incomeSourceName!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  budgetPeriodId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) reserveId!:
+    | string
+    | null;
+  @ApiProperty({ type: 'integer', format: 'int64', minimum: 0, nullable: true })
+  reserveUseAmountCents!: number | null;
+  @ApiProperty({ type: String, nullable: true }) categoryName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sourceAccountName!:
+    | string
+    | null;
+  @ApiProperty({ type: String, nullable: true }) destinationAccountName!:
+    | string
+    | null;
+  @ApiProperty({ type: String, nullable: true }) incomeSourceName!:
+    | string
+    | null;
 }
 
 class TransactionHistoryPageResponseDto {

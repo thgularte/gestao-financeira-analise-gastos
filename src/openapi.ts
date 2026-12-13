@@ -1,7 +1,11 @@
 import { INestApplication } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
 
-export function setupOpenApi(app: INestApplication) {
+export function setupOpenApi(app: INestApplication): OpenAPIObject {
   const documentOptions = new DocumentBuilder()
     .setTitle('Finance App API')
     .setDescription(
@@ -38,4 +42,5 @@ export function setupOpenApi(app: INestApplication) {
     }
   }
   SwaggerModule.setup('api/docs', app, document);
+  return document;
 }

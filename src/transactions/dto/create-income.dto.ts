@@ -29,19 +29,19 @@ export class CreateIncomeDto {
   @IsUUID()
   incomeSourceId!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   workProject?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   notes?: string | null;
 }
 
 export class CorrectIncomeDto extends CreateIncomeDto {
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   reason?: string | null;

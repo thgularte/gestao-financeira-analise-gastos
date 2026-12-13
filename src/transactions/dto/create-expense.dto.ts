@@ -57,12 +57,12 @@ export class CreateExpenseDto {
   @IsUUID()
   sourceAccountId!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   notes?: string | null;
 
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
   @IsOptional()
   @IsUUID()
   budgetPeriodId?: string | null;
@@ -75,7 +75,7 @@ export class CreateExpenseDto {
 }
 
 export class CorrectExpenseDto extends CreateExpenseDto {
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   reason?: string | null;
