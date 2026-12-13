@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CancelTransactionDto } from './dto/cancel-transaction.dto';
 import { CreateExpenseDto, CorrectExpenseDto } from './dto/create-expense.dto';
 import { CreateIncomeDto, CorrectIncomeDto } from './dto/create-income.dto';
@@ -140,6 +141,15 @@ class TransactionHistoryPageResponseDto {
   categories!: HistoryCategoryOptionResponseDto[];
 }
 
+class TransactionPageResponseDto {
+  @ApiProperty({ type: [TransactionResponseDto] })
+  entries!: TransactionResponseDto[];
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+}
+
 class HistoryAccountOptionResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Conta corrente' }) name!: string;
@@ -173,6 +183,18 @@ export class TransactionsController {
   @ApiOkResponse({ type: [TransactionResponseDto] })
   listAll(@CurrentUserId() userId: string) {
     return this.transactions.listAll(userId);
+  }
+
+  @Get('all/page')
+  @ApiOperation({
+    summary: 'Lista movimentações não canceladas com paginação aditiva',
+  })
+  @ApiOkResponse({ type: TransactionPageResponseDto })
+  listAllPage(
+    @CurrentUserId() userId: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.transactions.listAllPage(userId, query);
   }
 
   @Get('history')

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CancelTransactionDto } from './dto/cancel-transaction.dto';
 import { CreateExpenseDto, CorrectExpenseDto } from './dto/create-expense.dto';
 import { CreateIncomeDto, CorrectIncomeDto } from './dto/create-income.dto';
@@ -19,6 +20,10 @@ export class TransactionsService {
 
   listAll(userId: string) {
     return this.transactions.listAll(userId);
+  }
+
+  listAllPage(userId: string, query: PaginationQueryDto) {
+    return this.transactions.listAllPage(userId, query);
   }
 
   history(userId: string, query: TransactionHistoryQueryDto) {

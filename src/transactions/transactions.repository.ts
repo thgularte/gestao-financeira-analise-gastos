@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { safeBigintToNumber } from '../common/money/money';
 import { CreateExpenseDto, CorrectExpenseDto } from './dto/create-expense.dto';
 import { CreateIncomeDto, CorrectIncomeDto } from './dto/create-income.dto';
@@ -59,6 +60,30 @@ export class TransactionsRepository {
       [userId],
     );
     return result.rows.map(mapTransaction);
+  }
+
+  async listAllPage(userId: string, query: PaginationQueryDto) {
+    const offset = query.page * query.pageSize;
+    const [count, result] = await Promise.all([
+      this.database.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM public.transactions
+         WHERE user_id = $1 AND cancelled_at IS NULL`,
+        [userId],
+      ),
+      this.database.query<TransactionRow>(
+        `SELECT ${columns} FROM public.transactions
+         WHERE user_id = $1 AND cancelled_at IS NULL
+         ORDER BY transaction_date DESC, created_at DESC, id ASC
+         LIMIT $2 OFFSET $3`,
+        [userId, query.pageSize, offset],
+      ),
+    ]);
+    return {
+      entries: result.rows.map(mapTransaction),
+      total: Number(count.rows[0].total),
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async history(userId: string, query: TransactionHistoryQueryDto) {
