@@ -48,6 +48,9 @@ export class InvestmentsService {
   activeMovements(uid: string) {
     return this.repository.listActiveMovements(uid);
   }
+  activeMovementsPage(uid: string, query: PaginationQueryDto) {
+    return this.repository.listActiveMovementsPage(uid, query);
+  }
   createValuation(uid: string, id: string, dto: CreateValuationDto) {
     return this.repository.createValuation(uid, id, dto);
   }

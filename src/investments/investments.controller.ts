@@ -40,6 +40,7 @@ import {
 import { InvestmentsService } from './investments.service';
 import { InvestmentsPageQueryDto } from './dto/investments-page-query.dto';
 import { InvestmentValuationsPageQueryDto } from './dto/investment-valuations-page-query.dto';
+import { InvestmentMovementsPageQueryDto } from './dto/investment-movements-page-query.dto';
 
 class InvestmentResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -76,6 +77,14 @@ class ValuationPageDto {
   @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
   @ApiProperty({ type: () => [ValuationResponseDto] })
   entries!: ValuationResponseDto[];
+}
+class InvestmentMovementPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: () => [InvestmentMovementResponseDto] })
+  entries!: InvestmentMovementResponseDto[];
 }
 class ValuationResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -278,6 +287,17 @@ export class InvestmentsController {
   @ApiOkResponse({ type: [InvestmentMovementResponseDto] })
   activeMovements(@CurrentUserId() uid: string) {
     return this.service.activeMovements(uid);
+  }
+  @Get('movements/active/page')
+  @ApiOperation({
+    summary: 'Lista movimentações ativas de investimento paginadas',
+  })
+  @ApiOkResponse({ type: InvestmentMovementPageDto })
+  activeMovementsPage(
+    @CurrentUserId() uid: string,
+    @Query() query: InvestmentMovementsPageQueryDto,
+  ) {
+    return this.service.activeMovementsPage(uid, query);
   }
   @Post('movements')
   @ApiCreatedResponse({ type: InvestmentMovementResponseDto })
