@@ -7,7 +7,7 @@ export function setupOpenApi(app: INestApplication) {
     .setDescription(
       'Finance API. Idempotency-Key is optional during the gradual client rollout and is accepted on authenticated write operations.',
     )
-    .setVersion('1.0.0')
+    .setVersion(process.env.npm_package_version ?? '0.0.1')
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, documentOptions);
