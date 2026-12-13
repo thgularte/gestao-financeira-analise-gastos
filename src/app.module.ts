@@ -1,5 +1,5 @@
 import { Module, ValidationPipe } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { AccountsModule } from './accounts/accounts.module';
 import { AuthModule } from './auth/auth.module';
@@ -22,6 +22,8 @@ import { LoansModule } from './loans/loans.module';
 import { DebtsModule } from './debts/debts.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { FinancialChangeLogModule } from './financial-change-log/financial-change-log.module';
+import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
+import { IdempotencyController } from './common/idempotency/idempotency.controller';
 
 function validateEnvironment(env: Record<string, unknown>) {
   for (const key of [
@@ -72,9 +74,11 @@ function validateEnvironment(env: Record<string, unknown>) {
     DashboardModule,
     FinancialChangeLogModule,
   ],
+  controllers: [IdempotencyController],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     {
       provide: APP_PIPE,
       useValue: new ValidationPipe({

@@ -6,9 +6,7 @@ import {
   HttpStatus,
   Post,
   Query,
-  Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -76,13 +74,11 @@ export class BudgetPeriodsController {
     description: 'Número de períodos de orçamento inseridos.',
     schema: { type: 'integer', example: 3 },
   })
-  async generateForMonth(
+  generateForMonth(
     @CurrentUserId() userId: string,
     @Body() dto: FinancialMonthBodyDto,
-    @Res() response: Response,
-  ): Promise<void> {
-    const generated = await this.budgets.generateForMonth(userId, dto.month);
-    response.json(generated);
+  ) {
+    return this.budgets.generateForMonth(userId, dto.month);
   }
 
   @Get()

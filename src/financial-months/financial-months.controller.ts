@@ -4,9 +4,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -36,15 +34,13 @@ export class FinancialMonthsController {
     description: 'Número de meses inicializados.',
     schema: { type: 'integer', example: 1 },
   })
-  async bootstrap(
+  bootstrap(
     @CurrentUserId() userId: string,
     @Body() dto: FinancialMonthBodyDto,
-    @Res() response: Response,
-  ): Promise<void> {
-    const initialized = await this.financialMonths.bootstrapThrough(
+  ) {
+    return this.financialMonths.bootstrapThrough(
       userId,
       dto.month,
     );
-    response.json(initialized);
   }
 }

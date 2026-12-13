@@ -10,9 +10,7 @@ import {
   Post,
   Put,
   Query,
-  Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -147,13 +145,11 @@ export class FixedBillOccurrencesController {
     summary: 'Gera ocorrências de contas fixas para uma competência',
   })
   @ApiOkResponse({ schema: { type: 'integer' } })
-  async generate(
+  generate(
     @CurrentUserId() uid: string,
     @Body() dto: MonthDto,
-    @Res() response: Response,
-  ): Promise<void> {
-    const generated = await this.service.generateForMonth(uid, dto.month);
-    response.json(generated);
+  ) {
+    return this.service.generateForMonth(uid, dto.month);
   }
   @Get()
   @ApiOperation({ summary: 'Lista ocorrências de contas fixas da competência' })

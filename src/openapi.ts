@@ -5,14 +5,37 @@ export function setupOpenApi(app: INestApplication) {
   const documentOptions = new DocumentBuilder()
     .setTitle('Finance App API')
     .setDescription(
-      'API paralela da Fase 1 para o PostgreSQL local de desenvolvimento.',
+      'Finance API. Idempotency-Key is optional during the gradual client rollout and is accepted on authenticated write operations.',
     )
     .setVersion('1.0.0')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup(
-    'api/docs',
-    app,
-    SwaggerModule.createDocument(app, documentOptions),
-  );
+  const document = SwaggerModule.createDocument(app, documentOptions);
+  const paths = document.paths as unknown as Record<
+    string,
+    Record<string, { parameters?: Array<Record<string, unknown>> } | undefined>
+  >;
+  for (const [path, pathItem] of Object.entries(paths)) {
+    if (path.startsWith('/api/v1/auth/')) continue;
+    for (const method of ['post', 'put', 'patch', 'delete']) {
+      const operation = pathItem[method];
+      if (!operation) continue;
+      operation.parameters ??= [];
+      if (
+        operation.parameters.some(
+          (parameter) => parameter.name === 'Idempotency-Key',
+        )
+      )
+        continue;
+      operation.parameters.push({
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: false,
+        description:
+          'UUID v4 for this financial intention. Reuse the same value for retries and refresh recovery.',
+        schema: { type: 'string', format: 'uuid' },
+      });
+    }
+  }
+  SwaggerModule.setup('api/docs', app, document);
 }
