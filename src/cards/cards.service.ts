@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { assertSafeCents } from '../common/money/money';
 import { CardsRepository } from './cards.repository';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CreateCardDto, UpdateCardMetadataDto } from './dto/card.dto';
 import {
   CancelCreditPurchaseDto,
@@ -15,6 +16,9 @@ export class CardsService {
   constructor(private readonly repository: CardsRepository) {}
   list(userId: string, active?: boolean) {
     return this.repository.list(userId, active);
+  }
+  listPage(userId: string, query: PaginationQueryDto, active?: boolean) {
+    return this.repository.listPage(userId, query, active);
   }
   create(userId: string, d: CreateCardDto) {
     if (d.creditLimitCents !== null && d.creditLimitCents !== undefined)

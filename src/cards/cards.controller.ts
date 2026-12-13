@@ -17,6 +17,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiProperty,
   ApiPropertyOptional,
   ApiTags,
@@ -38,6 +39,7 @@ import {
 } from './dto/card-query.dto';
 import { PayCardStatementDto } from './dto/card-statement-payment.dto';
 import { CardsService } from './cards.service';
+import { CardsPageQueryDto } from './dto/cards-page-query.dto';
 
 class CardResponseDto {
   @ApiProperty({
@@ -82,6 +84,16 @@ class CardResponseDto {
   })
   archivedAt!: string | null;
 }
+class CardPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 })
+  page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 })
+  total!: number;
+  @ApiProperty({ type: [CardResponseDto] })
+  entries!: CardResponseDto[];
+}
 class IdResponseDto {
   @ApiProperty({
     format: 'uuid',
@@ -124,6 +136,35 @@ export class CardsController {
   list(@CurrentUserId() uid: string, @Query() q: CardsQueryDto) {
     return this.cards.list(
       uid,
+      q.active === undefined ? undefined : q.active === 'true',
+    );
+  }
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista cartões com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiQuery({ name: 'active', required: false, enum: ['true', 'false'] })
+  @ApiOkResponse({ type: CardPageDto })
+  listPage(@CurrentUserId() uid: string, @Query() q: CardsPageQueryDto) {
+    return this.cards.listPage(
+      uid,
+      q,
       q.active === undefined ? undefined : q.active === 'true',
     );
   }

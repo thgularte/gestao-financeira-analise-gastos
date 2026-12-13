@@ -61,6 +61,7 @@ describe('OpenAPI contract', () => {
       '/api/v1/income-sources/page',
       '/api/v1/transactions',
       '/api/v1/cards',
+      '/api/v1/cards/page',
       '/api/v1/card-statements',
       '/api/v1/budgets',
       '/api/v1/budget-periods',
@@ -92,7 +93,7 @@ describe('OpenAPI contract', () => {
         ).length,
       0,
     );
-    expect(operationCount).toBe(119);
+    expect(operationCount).toBe(120);
   });
 
   it('documents the additive account pagination route and bounded query parameters', async () => {

@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { safeBigintToNumber } from '../common/money/money';
 import { CreateCardDto, UpdateCardMetadataDto } from './dto/card.dto';
 import {
@@ -70,6 +71,29 @@ export class CardsRepository {
       active === undefined ? [userId] : [userId, active],
     );
     return result.rows.map(mapCard);
+  }
+  listPage(userId: string, query: PaginationQueryDto, active?: boolean) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const filter = active ?? null;
+      const count = await client.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM public.cards
+         WHERE user_id=$1 AND ($2::boolean IS NULL OR is_active=$2)`,
+        [userId, filter],
+      );
+      const result = await client.query<CardRow>(
+        `SELECT ${cardColumns} FROM public.cards
+         WHERE user_id=$1 AND ($2::boolean IS NULL OR is_active=$2)
+         ORDER BY is_active DESC,name ASC,id ASC LIMIT $3 OFFSET $4`,
+        [userId, filter, query.pageSize, offset],
+      );
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapCard),
+      };
+    });
   }
   async create(userId: string, dto: CreateCardDto) {
     return this.database.withUserTransaction(userId, async (client) => {
