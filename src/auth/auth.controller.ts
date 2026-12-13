@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -24,6 +25,7 @@ import {
 } from '../common/openapi/phase1-response.dto';
 import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
 import { AuthService } from './auth.service';
+import { AuthRateLimitGuard } from './auth-rate-limit.guard';
 import { RefreshDto, SignInDto, SignOutDto, SignUpDto } from './dto/auth.dto';
 
 @ApiTags('auth')
@@ -42,6 +44,7 @@ export class AuthController {
 
   @Post('sign-in')
   @Public()
+  @UseGuards(AuthRateLimitGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Autentica por e-mail e senha e emite tokens' })
   @ApiOkResponse({ type: TokenResponseDto })
@@ -51,6 +54,7 @@ export class AuthController {
 
   @Post('refresh')
   @Public()
+  @UseGuards(AuthRateLimitGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotaciona um refresh token de uso único' })
   @ApiOkResponse({ type: TokenResponseDto })
