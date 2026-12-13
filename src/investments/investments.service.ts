@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InvestmentsRepository } from './investments.repository';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import {
   CreateInvestmentMovementDto,
   CreateValuationDto,
@@ -19,6 +20,9 @@ export class InvestmentsService {
       );
     }
     return this.repository.listActive(uid);
+  }
+  listPage(uid: string, query: PaginationQueryDto) {
+    return this.repository.listPage(uid, query);
   }
   create(uid: string, dto: InvestmentCreateDto) {
     return this.repository.create(uid, dto);

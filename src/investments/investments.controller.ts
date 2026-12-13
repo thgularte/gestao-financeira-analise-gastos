@@ -38,6 +38,7 @@ import {
   UpdateValuationDto,
 } from './dto/investment.dto';
 import { InvestmentsService } from './investments.service';
+import { InvestmentsPageQueryDto } from './dto/investments-page-query.dto';
 
 class InvestmentResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -56,6 +57,16 @@ class InvestmentResponseDto {
     example: null,
   })
   archivedAt!: string | null;
+}
+class InvestmentPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 })
+  page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 })
+  total!: number;
+  @ApiProperty({ type: [InvestmentResponseDto] })
+  entries!: InvestmentResponseDto[];
 }
 class ValuationResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -138,6 +149,35 @@ export class InvestmentsController {
   @ApiOkResponse({ type: [InvestmentResponseDto] })
   list(@CurrentUserId() uid: string, @Query() query: InvestmentListQueryDto) {
     return this.service.listActive(uid, query.active);
+  }
+  @Get('page')
+  @ApiOperation({
+    summary:
+      'Lista investimentos ativos com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiQuery({ name: 'active', required: false, enum: ['true'] })
+  @ApiOkResponse({ type: InvestmentPageDto })
+  listPage(
+    @CurrentUserId() uid: string,
+    @Query() query: InvestmentsPageQueryDto,
+  ) {
+    return this.service.listPage(uid, query);
   }
   @Post()
   @ApiOperation({

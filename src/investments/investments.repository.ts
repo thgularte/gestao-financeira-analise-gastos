@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import {
   InvestmentCreateDto,
   InvestmentMetadataDto,
