@@ -37,6 +37,9 @@ export class RecurringIncomesService {
   listForMonth(uid: string, month: string) {
     return this.repository.listForMonth(uid, month);
   }
+  listForMonthPage(uid: string, month: string, query: PaginationQueryDto) {
+    return this.repository.listForMonthPage(uid, month, query);
+  }
   confirmReceipt(
     uid: string,
     id: string,

@@ -34,6 +34,7 @@ import {
 } from './dto/recurring-income.dto';
 import { RecurringIncomesService } from './recurring-incomes.service';
 import { RecurringIncomesPageQueryDto } from './dto/recurring-incomes-page-query.dto';
+import { RecurringIncomeOccurrencesPageQueryDto } from './dto/recurring-income-occurrences-page-query.dto';
 
 class RecurringIncomeResponseDto {
   @ApiProperty({
@@ -218,6 +219,14 @@ class RecurringOccurrenceResponseDto {
   @ApiPropertyOptional({ type: ReceivedTransactionSummaryDto, nullable: true })
   receivedTransaction!: ReceivedTransactionSummaryDto | null;
 }
+class RecurringOccurrencePageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: [RecurringOccurrenceResponseDto] })
+  entries!: RecurringOccurrenceResponseDto[];
+}
 class TransactionIdResponseDto {
   @ApiProperty({
     format: 'uuid',
@@ -340,6 +349,15 @@ export class RecurringIncomeOccurrencesController {
   @ApiOkResponse({ type: [RecurringOccurrenceResponseDto] })
   list(@CurrentUserId() uid: string, @Query() dto: RecurringMonthDto) {
     return this.service.listForMonth(uid, dto.month);
+  }
+  @Get('page')
+  @ApiOperation({ summary: 'Lista previsões mensais com paginação aditiva' })
+  @ApiOkResponse({ type: RecurringOccurrencePageDto })
+  listPage(
+    @CurrentUserId() uid: string,
+    @Query() dto: RecurringIncomeOccurrencesPageQueryDto,
+  ) {
+    return this.service.listForMonthPage(uid, dto.month, dto);
   }
   @Post(':id/receipts')
   @HttpCode(HttpStatus.CREATED)

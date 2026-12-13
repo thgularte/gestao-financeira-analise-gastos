@@ -148,6 +148,37 @@ export class RecurringIncomesRepository {
       return r.rows.map(mapRecurringOccurrence);
     });
   }
+  async listForMonthPage(
+    userId: string,
+    month: string,
+    query: PaginationQueryDto,
+  ) {
+    return this.database.withUserTransaction(userId, async (c) => {
+      const offset = query.page * query.pageSize;
+      const [count, result] = await Promise.all([
+        c.query<{ total: string }>(
+          `SELECT COUNT(*)::text AS total FROM public.recurring_income_occurrences
+           WHERE user_id=$1 AND period_month=$2::date`,
+          [userId, month],
+        ),
+        c.query<RecurringOccurrenceRow>(
+          `SELECT ${occurrenceColumns} FROM public.recurring_income_occurrences o
+           LEFT JOIN public.income_sources s ON s.id=o.income_source_id AND s.user_id=o.user_id
+           LEFT JOIN public.transactions t ON t.id=o.received_transaction_id AND t.user_id=o.user_id
+           WHERE o.user_id=$1 AND o.period_month=$2::date
+           ORDER BY o.expected_date ASC NULLS LAST,o.recurring_income_id ASC,o.id ASC
+           LIMIT $3 OFFSET $4`,
+          [userId, month, query.pageSize, offset],
+        ),
+      ]);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapRecurringOccurrence),
+      };
+    });
+  }
   async confirmReceipt(
     userId: string,
     id: string,
