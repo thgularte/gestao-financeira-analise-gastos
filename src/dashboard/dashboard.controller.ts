@@ -9,6 +9,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
+import { TransactionType } from '../transactions/dto/transaction.enums';
 import { DashboardMonthQueryDto } from './dto/dashboard-query.dto';
 import { DashboardService } from './dashboard.service';
 
@@ -20,13 +21,14 @@ class DashboardCategoryDto {
 class DashboardAccountDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
-  @ApiProperty() accountType!: string;
+  @ApiProperty({ enum: ['CHECKING', 'DIGITAL', 'CASH', 'INVESTMENT'] })
+  accountType!: 'CHECKING' | 'DIGITAL' | 'CASH' | 'INVESTMENT';
   @ApiProperty() balanceCents!: number;
 }
 class DashboardRecentMovementDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() description!: string;
-  @ApiProperty() transactionType!: string;
+  @ApiProperty({ enum: TransactionType }) transactionType!: TransactionType;
   @ApiProperty({ format: 'date' }) transactionDate!: string;
   @ApiProperty() amountCents!: number;
 }
@@ -41,8 +43,10 @@ class DashboardSummaryDto {
   @ApiProperty() cardInstallmentExpensesCents!: number;
   @ApiProperty() essentialExpenseCents!: number;
   @ApiProperty() nonEssentialExpenseCents!: number;
-  @ApiProperty({ nullable: true }) essentialExpensePercent!: number | null;
-  @ApiProperty({ nullable: true }) nonEssentialExpensePercent!: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: null })
+  essentialExpensePercent!: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: null })
+  nonEssentialExpensePercent!: number | null;
   @ApiProperty({ type: [DashboardCategoryDto] })
   categorySpending!: DashboardCategoryDto[];
   @ApiProperty() resultCents!: number;

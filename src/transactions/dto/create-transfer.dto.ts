@@ -11,7 +11,14 @@ export class CreateTransferDto {
   @IsString()
   description!: string;
 
-  @ApiProperty({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER, example: 10000 })
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    example: 10000,
+    description: 'Valor da transferência em centavos.',
+  })
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)

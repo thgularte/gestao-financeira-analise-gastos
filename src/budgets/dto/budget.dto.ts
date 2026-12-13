@@ -43,7 +43,12 @@ export class CreateBudgetDto {
   @IsNotEmpty()
   name!: string;
 
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '33333333-3333-4333-8333-333333333333',
+  })
   @IsOptional()
   @IsUUID()
   categoryId?: string | null;
@@ -64,7 +69,12 @@ export class CreateBudgetDto {
   @IsCivilDate()
   startsOn!: string;
 
-  @ApiPropertyOptional({ format: 'date', nullable: true, example: null })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: null,
+  })
   @IsOptional()
   @IsCivilDate()
   @Validate(IsOnOrAfterStartConstraint)

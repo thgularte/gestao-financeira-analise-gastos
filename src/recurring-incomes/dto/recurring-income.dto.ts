@@ -42,7 +42,7 @@ export class CreateRecurringIncomeDto {
   @IsNotEmpty()
   name!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
   @IsOptional()
   @IsString()
   description?: string | null;
@@ -52,43 +52,64 @@ export class CreateRecurringIncomeDto {
     format: 'int64',
     minimum: 1,
     maximum: Number.MAX_SAFE_INTEGER,
+    example: 500000,
+    description: 'Valor recorrente em centavos.',
   })
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)
   amountCents!: number;
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    format: 'uuid',
+    example: '44444444-4444-4444-8444-444444444444',
+  })
   @IsUUID()
   incomeSourceId!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
   @IsOptional()
   @IsString()
   sourceName?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
   @IsOptional()
   @IsString()
   workName?: string | null;
 
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 31, nullable: true })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    maximum: 31,
+    nullable: true,
+    example: 5,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(31)
   expectedDay!: number | null;
 
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '11111111-1111-4111-8111-111111111111',
+  })
   @IsOptional()
   @IsUUID()
   destinationAccountId?: string | null;
 
-  @ApiProperty({ format: 'date' })
+  @ApiProperty({ format: 'date', example: '2026-11-01' })
   @IsCivilDate()
   startsOn!: string;
 
-  @ApiPropertyOptional({ format: 'date', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: null,
+  })
   @IsOptional()
   @IsCivilDate()
   @Validate(EndAfterStart)
@@ -101,7 +122,11 @@ export class CreateRecurringIncomeDto {
 }
 
 export class RecurringIncomeActionDto {
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'Correção solicitada.',
+  })
   @IsOptional()
   @IsString()
   reason?: string | null;
@@ -120,17 +145,22 @@ export class ConfirmReceiptDto {
     format: 'int64',
     minimum: 1,
     maximum: Number.MAX_SAFE_INTEGER,
+    example: 500000,
+    description: 'Valor recebido em centavos.',
   })
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)
   amountCents!: number;
 
-  @ApiProperty({ format: 'date' })
+  @ApiProperty({ format: 'date', example: '2026-11-05' })
   @IsCivilDate()
   receivedDate!: string;
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    format: 'uuid',
+    example: '11111111-1111-4111-8111-111111111111',
+  })
   @IsUUID()
   destinationAccountId!: string;
 }

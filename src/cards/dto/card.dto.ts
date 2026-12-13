@@ -10,28 +10,34 @@ import {
 } from 'class-validator';
 
 export class CreateCardDto {
-  @ApiProperty()
+  @ApiProperty({ example: 'Cartão principal', maxLength: 120 })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
   @IsNotEmpty()
   name!: string;
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'Banco Exemplo',
+  })
   @IsOptional()
   @IsString()
   institutionName?: string | null;
-  @ApiProperty({ minimum: 1, maximum: 31 })
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 31, example: 10 })
   @IsInt()
   @Min(1)
   @Max(31)
   closingDay!: number;
-  @ApiProperty({ minimum: 1, maximum: 31 })
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 31, example: 20 })
   @IsInt()
   @Min(1)
   @Max(31)
   dueDay!: number;
   @ApiPropertyOptional({
+    example: 500000,
+    description: 'Limite do cartão em centavos.',
     type: 'integer',
     format: 'int64',
     nullable: true,
@@ -46,14 +52,18 @@ export class CreateCardDto {
 }
 
 export class UpdateCardMetadataDto {
-  @ApiProperty()
+  @ApiProperty({ example: 'Cartão principal', maxLength: 120 })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
   @IsNotEmpty()
   name!: string;
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'Banco Exemplo',
+  })
   @IsOptional()
   @IsString()
   institutionName?: string | null;

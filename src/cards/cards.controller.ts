@@ -40,32 +40,76 @@ import { PayCardStatementDto } from './dto/card-statement-payment.dto';
 import { CardsService } from './cards.service';
 
 class CardResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ format: 'uuid' }) userId!: string;
-  @ApiProperty() name!: string;
-  @ApiPropertyOptional({ nullable: true }) institutionName!: string | null;
-  @ApiProperty() closingDay!: number;
-  @ApiProperty() dueDay!: number;
-  @ApiPropertyOptional({ type: 'integer', format: 'int64', nullable: true })
+  @ApiProperty({
+    format: 'uuid',
+    example: '77777777-7777-4777-8777-777777777777',
+  })
+  id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '22222222-2222-4222-8222-222222222222',
+  })
+  userId!: string;
+  @ApiProperty({ example: 'Cartão principal' }) name!: string;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'Banco Exemplo',
+  })
+  institutionName!: string | null;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 31, example: 10 })
+  closingDay!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 31, example: 20 })
+  dueDay!: number;
+  @ApiPropertyOptional({
+    type: 'integer',
+    format: 'int64',
+    nullable: true,
+    minimum: 1,
+    example: 500000,
+  })
   creditLimitCents!: number | null;
-  @ApiProperty() isActive!: boolean;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) archivedAt!:
-    | string
-    | null;
+  @ApiProperty({ example: true }) isActive!: boolean;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  updatedAt!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  archivedAt!: string | null;
 }
 class IdResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '77777777-7777-4777-8777-777777777777',
+  })
+  id!: string;
 }
 class CancelledPurchaseResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty() description!: string;
-  @ApiProperty({ format: 'date-time' }) cancelledAt!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '88888888-8888-4888-8888-888888888888',
+  })
+  id!: string;
+  @ApiProperty({ example: 'Compra parcelada cancelada' }) description!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-21T12:00:00.000Z' })
+  cancelledAt!: string;
 }
 class MonthlyInstallmentResponseDto {
-  @ApiProperty({ format: 'date' }) statementMonth!: string;
-  @ApiProperty({ type: 'integer', format: 'int64' }) amountCents!: number;
+  @ApiProperty({ format: 'date', example: '2026-12-01' })
+  statementMonth!: string;
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 0,
+    example: 12500,
+    description: 'Valor da parcela em centavos.',
+  })
+  amountCents!: number;
 }
 
 @ApiTags('cards')
@@ -190,13 +234,20 @@ export class CardsController {
 
 class StatementInstallmentResponseDto {
   @ApiProperty({ format: 'uuid' }) purchaseId!: string;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true }) categoryId!:
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: null,
+  })
+  categoryId!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null }) notes!:
     | string
     | null;
-  @ApiPropertyOptional({ nullable: true }) notes!: string | null;
   @ApiProperty() isEssential!: boolean;
   @ApiProperty() description!: string;
-  @ApiPropertyOptional({ nullable: true }) categoryName!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  categoryName!: string | null;
   @ApiProperty() installmentNumber!: number;
   @ApiProperty() installmentCount!: number;
   @ApiProperty() trackingStartInstallment!: number;

@@ -34,77 +34,194 @@ import {
 import { RecurringIncomesService } from './recurring-incomes.service';
 
 class RecurringIncomeResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ format: 'uuid' }) userId!: string;
-  @ApiProperty() name!: string;
-  @ApiPropertyOptional({ nullable: true }) description!: string | null;
-  @ApiProperty({ type: 'integer', format: 'int64' }) amountCents!: number;
-  @ApiProperty({ format: 'uuid' }) incomeSourceId!: string;
-  @ApiPropertyOptional({ nullable: true }) sourceName!: string | null;
-  @ApiPropertyOptional({ nullable: true }) workName!: string | null;
-  @ApiPropertyOptional({ nullable: true }) expectedDay!: number | null;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiProperty({
+    format: 'uuid',
+    example: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  })
+  id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '22222222-2222-4222-8222-222222222222',
+  })
+  userId!: string;
+  @ApiProperty({ example: 'Salário mensal' }) name!: string;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  description!: string | null;
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    example: 500000,
+    description: 'Valor recorrente em centavos.',
+  })
+  amountCents!: number;
+  @ApiProperty({
+    format: 'uuid',
+    example: '44444444-4444-4444-8444-444444444444',
+  })
+  incomeSourceId!: string;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  sourceName!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  workName!: string | null;
+  @ApiPropertyOptional({
+    type: 'integer',
+    nullable: true,
+    minimum: 1,
+    maximum: 31,
+    example: 5,
+  })
+  expectedDay!: number | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '11111111-1111-4111-8111-111111111111',
+  })
   destinationAccountId!: string | null;
-  @ApiProperty({ format: 'date' }) startsOn!: string;
-  @ApiPropertyOptional({ format: 'date', nullable: true }) endsOn!:
-    | string
-    | null;
-  @ApiProperty() isActive!: boolean;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) archivedAt!:
-    | string
-    | null;
+  @ApiProperty({ format: 'date', example: '2026-11-01' }) startsOn!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: null,
+  })
+  endsOn!: string | null;
+  @ApiProperty({ example: true }) isActive!: boolean;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  updatedAt!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  archivedAt!: string | null;
 }
 class IncomeSourceSummaryDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty() name!: string;
-  @ApiProperty() isActive!: boolean;
+  @ApiProperty({
+    format: 'uuid',
+    example: '44444444-4444-4444-8444-444444444444',
+  })
+  id!: string;
+  @ApiProperty({ example: 'Salário' }) name!: string;
+  @ApiProperty({ example: true }) isActive!: boolean;
 }
 class ReceivedTransactionSummaryDto {
-  @ApiProperty({ type: 'integer', format: 'int64' }) amountCents!: number;
-  @ApiProperty({ format: 'date' }) transactionDate!: string;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    example: 500000,
+  })
+  amountCents!: number;
+  @ApiProperty({ format: 'date', example: '2026-11-05' })
+  transactionDate!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '11111111-1111-4111-8111-111111111111',
+  })
   destinationAccountId!: string | null;
 }
 
 class RecurringOccurrenceResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ format: 'uuid' }) userId!: string;
-  @ApiProperty({ format: 'uuid' }) recurringIncomeId!: string;
-  @ApiProperty({ format: 'date' }) periodMonth!: string;
-  @ApiPropertyOptional({ format: 'date', nullable: true }) expectedDate!:
-    | string
-    | null;
-  @ApiProperty({ type: 'integer', format: 'int64' })
+  @ApiProperty({
+    format: 'uuid',
+    example: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  })
+  id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '22222222-2222-4222-8222-222222222222',
+  })
+  userId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  })
+  recurringIncomeId!: string;
+  @ApiProperty({ format: 'date', example: '2026-11-01' }) periodMonth!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: '2026-11-05',
+  })
+  expectedDate!: string | null;
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    example: 500000,
+  })
   expectedAmountCents!: number;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true }) incomeSourceId!:
-    | string
-    | null;
-  @ApiProperty() nameSnapshot!: string;
-  @ApiPropertyOptional({ nullable: true }) descriptionSnapshot!: string | null;
-  @ApiPropertyOptional({ nullable: true }) workNameSnapshot!: string | null;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '44444444-4444-4444-8444-444444444444',
+  })
+  incomeSourceId!: string | null;
+  @ApiProperty({ example: 'Salário mensal' }) nameSnapshot!: string;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  descriptionSnapshot!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  workNameSnapshot!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '11111111-1111-4111-8111-111111111111',
+  })
   destinationAccountIdSnapshot!: string | null;
-  @ApiProperty({ enum: ['EXPECTED', 'RECEIVED', 'MISSED', 'CANCELLED'] })
+  @ApiProperty({
+    enum: ['EXPECTED', 'RECEIVED', 'MISSED', 'CANCELLED'],
+    example: 'EXPECTED',
+  })
   status!: string;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: null,
+  })
   receivedTransactionId!: string | null;
-  @ApiPropertyOptional({ format: 'date', nullable: true }) receivedAt!:
-    | string
-    | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: null,
+  })
+  receivedAt!: string | null;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  updatedAt!: string;
   @ApiPropertyOptional({ type: IncomeSourceSummaryDto, nullable: true })
   incomeSource!: IncomeSourceSummaryDto | null;
   @ApiPropertyOptional({ type: ReceivedTransactionSummaryDto, nullable: true })
   receivedTransaction!: ReceivedTransactionSummaryDto | null;
 }
 class TransactionIdResponseDto {
-  @ApiProperty({ format: 'uuid' }) transactionId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '66666666-6666-4666-8666-666666666666',
+  })
+  transactionId!: string;
 }
 class ReasonDto {
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() reason?:
-    | string
-    | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'Correção solicitada.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
 }
 
 @ApiTags('recurring-incomes')
@@ -175,10 +292,7 @@ export class RecurringIncomeOccurrencesController {
     summary: 'Gera ocorrências esperadas até a competência informada',
   })
   @ApiOkResponse({ schema: { type: 'integer' } })
-  generate(
-    @CurrentUserId() uid: string,
-    @Body() dto: RecurringMonthDto,
-  ) {
+  generate(@CurrentUserId() uid: string, @Body() dto: RecurringMonthDto) {
     return this.service.generate(uid, dto.month);
   }
   @Get()

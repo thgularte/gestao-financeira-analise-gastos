@@ -35,46 +35,127 @@ import {
 import { FixedBillsService } from './fixed-bills.service';
 
 class FixedBillResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ format: 'uuid' }) userId!: string;
-  @ApiProperty() name!: string;
-  @ApiProperty({ format: 'uuid' }) categoryId!: string;
-  @ApiProperty({ type: 'integer', format: 'int64' })
+  @ApiProperty({
+    format: 'uuid',
+    example: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  })
+  id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '22222222-2222-4222-8222-222222222222',
+  })
+  userId!: string;
+  @ApiProperty({ example: 'Aluguel' }) name!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '33333333-3333-4333-8333-333333333333',
+  })
+  categoryId!: string;
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    example: 125000,
+    description: 'Valor estimado em centavos.',
+  })
   estimatedAmountCents!: number;
-  @ApiPropertyOptional({ nullable: true }) expectedDay!: number | null;
-  @ApiProperty() isActive!: boolean;
-  @ApiProperty({ format: 'date' }) startsOn!: string;
-  @ApiPropertyOptional({ format: 'date', nullable: true }) endsOn!:
-    | string
-    | null;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) archivedAt!:
-    | string
-    | null;
+  @ApiPropertyOptional({
+    type: 'integer',
+    nullable: true,
+    minimum: 1,
+    maximum: 31,
+    example: 10,
+  })
+  expectedDay!: number | null;
+  @ApiProperty({ example: true }) isActive!: boolean;
+  @ApiProperty({ format: 'date', example: '2026-11-01' }) startsOn!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: null,
+  })
+  endsOn!: string | null;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  updatedAt!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  archivedAt!: string | null;
 }
 class OccurrenceResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ format: 'uuid' }) userId!: string;
-  @ApiProperty({ format: 'uuid' }) fixedBillId!: string;
-  @ApiProperty({ format: 'date' }) periodMonth!: string;
-  @ApiProperty({ type: 'integer', format: 'int64' })
+  @ApiProperty({
+    format: 'uuid',
+    example: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  })
+  id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '22222222-2222-4222-8222-222222222222',
+  })
+  userId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  })
+  fixedBillId!: string;
+  @ApiProperty({ format: 'date', example: '2026-11-01' }) periodMonth!: string;
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 0,
+    example: 125000,
+  })
   reservedAmountCents!: number;
-  @ApiPropertyOptional({ type: 'integer', format: 'int64', nullable: true })
+  @ApiPropertyOptional({
+    type: 'integer',
+    format: 'int64',
+    nullable: true,
+    minimum: 0,
+    example: null,
+  })
   actualAmountCents!: number | null;
-  @ApiProperty({ enum: ['PENDING', 'PAID', 'CANCELLED'] }) status!: string;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiProperty({ enum: ['PENDING', 'PAID', 'CANCELLED'], example: 'PENDING' })
+  status!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: null,
+  })
   paymentTransactionId!: string | null;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) paidAt!:
-    | string
-    | null;
-  @ApiProperty() nameSnapshot!: string;
-  @ApiProperty({ format: 'uuid' }) categoryIdSnapshot!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  paidAt!: string | null;
+  @ApiProperty({ example: 'Aluguel' }) nameSnapshot!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '33333333-3333-4333-8333-333333333333',
+  })
+  categoryIdSnapshot!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  updatedAt!: string;
 }
 class ReasonDto {
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() reason?:
-    | string
-    | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'Correção solicitada.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
 }
 
 @ApiTags('fixed-bills')
@@ -145,10 +226,7 @@ export class FixedBillOccurrencesController {
     summary: 'Gera ocorrências de contas fixas para uma competência',
   })
   @ApiOkResponse({ schema: { type: 'integer' } })
-  generate(
-    @CurrentUserId() uid: string,
-    @Body() dto: MonthDto,
-  ) {
+  generate(@CurrentUserId() uid: string, @Body() dto: MonthDto) {
     return this.service.generateForMonth(uid, dto.month);
   }
   @Get()

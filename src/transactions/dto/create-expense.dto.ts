@@ -19,7 +19,14 @@ export class ReserveUseDto {
   @IsUUID()
   reserveId!: string;
 
-  @ApiProperty({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER, example: 5000 })
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    example: 5000,
+    description: 'Valor usado da reserva em centavos.',
+  })
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)
@@ -35,7 +42,14 @@ export class CreateExpenseDto {
   @IsString()
   description!: string;
 
-  @ApiProperty({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER, example: 12345 })
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    example: 12345,
+    description: 'Valor da despesa em centavos.',
+  })
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)

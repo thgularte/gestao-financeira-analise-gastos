@@ -33,6 +33,7 @@ describe('OpenAPI contract', () => {
       readFileSync(join(process.cwd(), 'package.json'), 'utf8'),
     ) as { version: string };
 
+    expect(contract.body.openapi).toBe('3.1.0');
     expect(contract.body.info.version).toBe(packageJson.version);
     expect(
       Object.values(contract.body.components.securitySchemes),
@@ -78,6 +79,15 @@ describe('OpenAPI contract', () => {
     ]) {
       expect(paths).toContain(path);
     }
+    const operationCount = Object.values(contract.body.paths).reduce(
+      (total, pathItem) =>
+        total +
+        ['get', 'post', 'put', 'patch', 'delete'].filter(
+          (method) => pathItem[method],
+        ).length,
+      0,
+    );
+    expect(operationCount).toBe(116);
   });
 
   it('documents an optional idempotency key on every non-auth write operation', async () => {
@@ -96,6 +106,239 @@ describe('OpenAPI contract', () => {
             in: 'header',
             required: false,
             schema: { type: 'string', format: 'uuid' },
+          }),
+        );
+      }
+    }
+  });
+
+  it('references the standard error envelope for every documented client/server error', async () => {
+    const contract = await request(app.getHttpServer())
+      .get('/api/docs-json')
+      .expect(200);
+
+    for (const pathItem of Object.values(contract.body.paths)) {
+      for (const [method, operation] of Object.entries(pathItem)) {
+        if (!['get', 'post', 'put', 'patch', 'delete'].includes(method))
+          continue;
+        for (const [status, response] of Object.entries(operation.responses)) {
+          if (!status.startsWith('4') && !status.startsWith('5')) continue;
+          expect(response.content?.['application/json']?.schema).toEqual({
+            $ref: '#/components/schemas/ApiErrorEnvelopeDto',
+          });
+        }
+      }
+    }
+  });
+
+  it('documents account request and response fields with precise types and examples', async () => {
+    const contract = await request(app.getHttpServer())
+      .get('/api/docs-json')
+      .expect(200);
+    const schemas = contract.body.components.schemas;
+
+    expect(schemas.CreateAccountDto.properties).toEqual(
+      expect.objectContaining({
+        accountType: expect.objectContaining({
+          enum: ['CHECKING', 'DIGITAL', 'CASH', 'INVESTMENT'],
+          example: 'CHECKING',
+        }),
+        institutionName: expect.objectContaining({
+          type: ['string', 'null'],
+          example: 'Banco Exemplo',
+        }),
+        initialBalanceCents: expect.objectContaining({
+          type: 'integer',
+          format: 'int64',
+          minimum: 0,
+          example: 125000,
+        }),
+        initialBalanceDate: expect.objectContaining({
+          type: 'string',
+          format: 'date',
+          example: '2026-11-01',
+        }),
+      }),
+    );
+    expect(schemas.AccountResponseDto.properties.institutionName).toEqual(
+      expect.objectContaining({ type: ['string', 'null'] }),
+    );
+    expect(schemas.UpdateAccountDto.required ?? []).toEqual([]);
+    expect(schemas.AccountResponseDto.properties.archivedAt).toEqual(
+      expect.objectContaining({
+        type: ['string', 'null'],
+        format: 'date-time',
+        example: null,
+      }),
+    );
+    expect(
+      schemas.BalanceTransactionResponseDto.properties.sourceAccountId,
+    ).toEqual(
+      expect.objectContaining({
+        type: ['string', 'null'],
+        format: 'uuid',
+      }),
+    );
+    expect(schemas.CreateCategoryDto.properties).toEqual(
+      expect.objectContaining({
+        name: expect.objectContaining({
+          type: 'string',
+          example: 'Alimentação',
+        }),
+        description: expect.objectContaining({
+          type: ['string', 'null'],
+          example: 'Mercado e refeições',
+        }),
+      }),
+    );
+    expect(schemas.UpdateCategoryDto.required ?? []).toEqual([]);
+    expect(schemas.CreateIncomeSourceDto.properties.name).toEqual(
+      expect.objectContaining({ type: 'string', example: 'Salário' }),
+    );
+    expect(schemas.UpdateIncomeSourceDto.required ?? []).toEqual([]);
+    expect(schemas.InProgressCreditPurchaseDto.properties).toEqual(
+      expect.objectContaining({
+        purchaseDate: expect.objectContaining({
+          type: 'string',
+          format: 'date',
+        }),
+        totalAmountCents: expect.objectContaining({
+          type: 'integer',
+          format: 'int64',
+        }),
+        installmentCount: expect.objectContaining({ type: 'integer' }),
+        paidInstallmentCount: expect.objectContaining({ type: 'integer' }),
+      }),
+    );
+    expect(schemas.InvestmentMovementResponseDto.properties).toEqual(
+      expect.objectContaining({
+        sourceAccountId: expect.objectContaining({
+          type: ['string', 'null'],
+          format: 'uuid',
+        }),
+        destinationAccountId: expect.objectContaining({
+          type: ['string', 'null'],
+          format: 'uuid',
+        }),
+        categoryId: expect.objectContaining({
+          type: ['string', 'null'],
+          format: 'uuid',
+        }),
+        notes: expect.objectContaining({ type: ['string', 'null'] }),
+      }),
+    );
+    expect(
+      schemas.ReserveSummaryResponseDto.properties.movements.items,
+    ).toEqual(
+      expect.objectContaining({
+        $ref: '#/components/schemas/MovementResponseDto',
+      }),
+    );
+    expect(schemas.SignUpDto.properties.email).toEqual(
+      expect.objectContaining({
+        type: 'string',
+        format: 'email',
+        example: 'pessoa@example.test',
+      }),
+    );
+    expect(schemas.SignUpDto.properties.password).toEqual(
+      expect.objectContaining({ writeOnly: true, minLength: 8, maxLength: 72 }),
+    );
+    expect(schemas.RefreshDto.properties.refreshToken).toEqual(
+      expect.objectContaining({
+        writeOnly: true,
+        minLength: 40,
+        maxLength: 100,
+      }),
+    );
+    expect(schemas.CreateProfileDto.properties.name).toEqual(
+      expect.objectContaining({ type: 'string', example: 'Pessoa Exemplo' }),
+    );
+    expect(schemas.ProfileResponseDto.properties.createdAt).toEqual(
+      expect.objectContaining({ type: 'string', format: 'date-time' }),
+    );
+    expect(schemas.CreateExpenseDto.properties.amountCents).toEqual(
+      expect.objectContaining({
+        type: 'integer',
+        format: 'int64',
+        minimum: 1,
+        example: 12345,
+      }),
+    );
+    expect(
+      schemas.TransactionResponseDto.properties.transactionType.enum,
+    ).toContain('TRANSFER');
+    expect(schemas.TransactionResponseDto.properties.paymentMethod).toEqual(
+      expect.objectContaining({
+        type: ['string', 'null'],
+        enum: ['PIX', 'DEBIT', 'BOLETO', 'CASH', 'CREDIT_CARD', 'OTHER'],
+      }),
+    );
+    expect(
+      schemas.RecurringOccurrenceResponseDto.properties.incomeSource.type,
+    ).toEqual(['object', 'null']);
+    expect(
+      schemas.RecurringOccurrenceResponseDto.properties.incomeSource.allOf,
+    ).toContainEqual({ $ref: '#/components/schemas/IncomeSourceSummaryDto' });
+    expect(schemas.RecurringOccurrenceResponseDto.properties.createdAt).toEqual(
+      expect.objectContaining({ type: 'string', format: 'date-time' }),
+    );
+    expect(schemas.CardResponseDto.properties.institutionName).toEqual(
+      expect.objectContaining({
+        type: ['string', 'null'],
+        example: 'Banco Exemplo',
+      }),
+    );
+    expect(schemas.CardResponseDto.properties.creditLimitCents).toEqual(
+      expect.objectContaining({ type: ['integer', 'null'], format: 'int64' }),
+    );
+    expect(schemas.CreateBudgetDto.properties.monthlyAmountCents).toEqual(
+      expect.objectContaining({ type: 'integer', format: 'int64', minimum: 1 }),
+    );
+    expect(schemas.BudgetResponseDto.properties.endsOn).toEqual(
+      expect.objectContaining({ type: ['string', 'null'], format: 'date' }),
+    );
+    expect(schemas.FixedBillResponseDto.properties.expectedDay).toEqual(
+      expect.objectContaining({
+        type: ['integer', 'null'],
+        minimum: 1,
+        maximum: 31,
+      }),
+    );
+    expect(schemas.FixedBillUpdateDto.properties.estimatedAmountCents).toEqual(
+      expect.objectContaining({
+        type: 'integer',
+        format: 'int64',
+        minimum: 1,
+      }),
+    );
+    expect(schemas.OccurrenceResponseDto.properties.status.enum).toEqual([
+      'PENDING',
+      'PAID',
+      'CANCELLED',
+    ]);
+    expect(schemas.BudgetPeriodChoiceResponseDto.properties.categoryId).toEqual(
+      expect.objectContaining({ type: ['string', 'null'], format: 'uuid' }),
+    );
+    for (const [name, schema] of Object.entries(schemas)) {
+      expect(schema).toHaveProperty('example');
+      expect(schema.example).toBeDefined();
+      expect(name).toBeTruthy();
+      for (const [propertyName, property] of Object.entries(
+        schema.properties ?? {},
+      )) {
+        if (!/Cents$/.test(propertyName)) continue;
+        const propertyType = property.type as unknown;
+        if (
+          propertyType !== 'integer' &&
+          !(Array.isArray(propertyType) && propertyType.includes('integer'))
+        )
+          continue;
+        expect(property).toEqual(
+          expect.objectContaining({
+            format: 'int64',
+            minimum: expect.any(Number),
+            description: expect.stringContaining('centavos'),
           }),
         );
       }

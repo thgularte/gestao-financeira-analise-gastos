@@ -12,9 +12,12 @@ export class CreateIncomeDto {
   description!: string;
 
   @ApiProperty({
+    type: 'integer',
+    format: 'int64',
     minimum: 1,
     maximum: Number.MAX_SAFE_INTEGER,
     example: 500000,
+    description: 'Valor da receita em centavos.',
   })
   @IsInt()
   @Min(1)

@@ -24,7 +24,9 @@ class FinancialChangeLogEntryDto {
   beforeData!: Record<string, unknown> | null;
   @ApiProperty({ type: 'object', nullable: true, additionalProperties: true })
   afterData!: Record<string, unknown> | null;
-  @ApiProperty({ nullable: true }) reason!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: null }) reason!:
+    | string
+    | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 

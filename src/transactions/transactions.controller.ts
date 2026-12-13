@@ -35,31 +35,73 @@ import {
 import { TransactionsService } from './transactions.service';
 
 class TransactionResponseDto {
-  @ApiProperty() id!: string;
-  @ApiProperty() userId!: string;
-  @ApiProperty({ enum: TransactionType }) transactionType!: TransactionType;
+  @ApiProperty({
+    format: 'uuid',
+    example: '66666666-6666-4666-8666-666666666666',
+  })
+  id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '22222222-2222-4222-8222-222222222222',
+  })
+  userId!: string;
+  @ApiProperty({ enum: TransactionType, example: TransactionType.EXPENSE })
+  transactionType!: TransactionType;
   @ApiProperty({ format: 'date', example: '2026-11-21' })
   transactionDate!: string;
-  @ApiProperty() description!: string;
-  @ApiProperty({ type: 'integer', format: 'int64', minimum: 1, example: 12345 })
+  @ApiProperty({ example: 'Mercado' }) description!: string;
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    example: 12345,
+    description: 'Valor em centavos.',
+  })
   amountCents!: number;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true }) categoryId!:
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '33333333-3333-4333-8333-333333333333',
+  })
+  categoryId!: string | null;
+  @ApiProperty({ type: Boolean, nullable: true, example: true }) isEssential!:
+    | boolean
+    | null;
+  @ApiProperty({
+    type: String,
+    enum: PaymentMethod,
+    nullable: true,
+    example: PaymentMethod.PIX,
+  })
+  paymentMethod!: PaymentMethod | null;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '11111111-1111-4111-8111-111111111111',
+  })
+  sourceAccountId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true, example: null })
+  destinationAccountId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true, example: null })
+  incomeSourceId!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: null }) workProject!:
     | string
     | null;
-  @ApiProperty({ type: Boolean, nullable: true }) isEssential!: boolean | null;
-  @ApiProperty({ enum: PaymentMethod, nullable: true })
-  paymentMethod!: PaymentMethod | null;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  sourceAccountId!: string | null;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  destinationAccountId!: string | null;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  incomeSourceId!: string | null;
-  @ApiProperty({ type: String, nullable: true }) workProject!: string | null;
-  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  @ApiProperty({ type: String, nullable: true, example: null }) notes!:
+    | string
+    | null;
+  @ApiProperty({ format: 'date-time', example: '2026-11-21T12:00:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-21T12:00:00.000Z' })
+  updatedAt!: string;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
   cancelledAt!: string | null;
 }
 
@@ -88,13 +130,28 @@ class HistoryEntryResponseDto {
 class TransactionHistoryPageResponseDto {
   @ApiProperty({ type: [HistoryEntryResponseDto] })
   entries!: HistoryEntryResponseDto[];
-  @ApiProperty() total!: number;
-  @ApiProperty() page!: number;
-  @ApiProperty() pageSize!: number;
-  @ApiProperty({ type: 'array', items: { type: 'object' } })
-  accounts!: object[];
-  @ApiProperty({ type: 'array', items: { type: 'object' } })
-  categories!: object[];
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 20 })
+  pageSize!: number;
+  @ApiProperty({ type: () => [HistoryAccountOptionResponseDto] })
+  accounts!: HistoryAccountOptionResponseDto[];
+  @ApiProperty({ type: () => [HistoryCategoryOptionResponseDto] })
+  categories!: HistoryCategoryOptionResponseDto[];
+}
+
+class HistoryAccountOptionResponseDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: 'Conta corrente' }) name!: string;
+  @ApiProperty({ example: true }) isActive!: boolean;
+  @ApiProperty({ enum: ['CHECKING', 'DIGITAL', 'CASH', 'INVESTMENT'] })
+  accountType!: 'CHECKING' | 'DIGITAL' | 'CASH' | 'INVESTMENT';
+}
+
+class HistoryCategoryOptionResponseDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: 'Alimentação' }) name!: string;
+  @ApiProperty({ example: true }) isActive!: boolean;
 }
 
 @ApiTags('transactions')

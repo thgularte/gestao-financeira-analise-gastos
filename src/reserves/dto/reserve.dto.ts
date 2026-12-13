@@ -5,7 +5,7 @@ import { IsCivilDate } from '../../common/dates/civil-date';
 
 export class CreateReserveDto {
   @ApiProperty() @IsString() name!: string;
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   description?: string | null;
@@ -28,9 +28,10 @@ export class ReserveMovementDto {
   @Max(Number.MAX_SAFE_INTEGER)
   amountCents!: number;
   @ApiProperty({ format: 'date' }) @IsCivilDate() movementDate!: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() notes?:
-    | string
-    | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  notes?: string | null;
 }
 
 export class CorrectReserveMovementDto extends ReserveMovementDto {
@@ -38,9 +39,10 @@ export class CorrectReserveMovementDto extends ReserveMovementDto {
 }
 
 export class ReserveActionDto {
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() reason?:
-    | string
-    | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
 }
 
 export class ActiveReserveQueryDto {

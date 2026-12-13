@@ -7,6 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { Public } from '../common/decorators/public.decorator';
 import { DatabaseService } from '../common/database/database.service';
+import { ApiErrorEnvelopeDto } from '../common/openapi/phase1-response.dto';
 
 @ApiTags('health')
 @Controller({ path: 'health', version: '1' })
@@ -25,7 +26,10 @@ export class HealthController {
   @Public()
   @ApiOperation({ summary: 'Prontidão com consulta real ao PostgreSQL' })
   @ApiOkResponse({ schema: { example: { status: 'ok', database: 'ok' } } })
-  @ApiServiceUnavailableResponse({ description: 'PostgreSQL indisponível.' })
+  @ApiServiceUnavailableResponse({
+    type: ApiErrorEnvelopeDto,
+    description: 'PostgreSQL indisponível.',
+  })
   async ready() {
     try {
       await this.database.query('SELECT 1');

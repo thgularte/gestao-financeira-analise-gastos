@@ -1,3 +1,4 @@
+import { PaymentMethod } from '../transactions/dto/transaction.enums';
 import {
   Body,
   Controller,
@@ -43,13 +44,18 @@ class InvestmentResponseDto {
   @ApiProperty({ format: 'uuid' }) userId!: string;
   @ApiProperty({ format: 'uuid' }) accountId!: string;
   @ApiProperty() name!: string;
-  @ApiPropertyOptional({ nullable: true }) description!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  description!: string | null;
   @ApiProperty() isActive!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) archivedAt!:
-    | string
-    | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  archivedAt!: string | null;
 }
 class ValuationResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -58,29 +64,66 @@ class ValuationResponseDto {
   @ApiProperty({ format: 'date' }) valuationDate!: string;
   @ApiProperty({ type: 'integer', format: 'int64' })
   observedBalanceCents!: number;
-  @ApiPropertyOptional({ nullable: true }) notes!: string | null;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) cancelledAt!:
+  @ApiPropertyOptional({ type: String, nullable: true, example: null }) notes!:
     | string
     | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  cancelledAt!: string | null;
 }
 class InvestmentMovementResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) userId!: string;
-  @ApiProperty({ enum: ['INVESTMENT_TRANSFER'] }) transactionType!: string;
+  @ApiProperty({ enum: ['INVESTMENT_TRANSFER'] })
+  transactionType!: 'INVESTMENT_TRANSFER';
   @ApiProperty({ format: 'date' }) transactionDate!: string;
   @ApiProperty() description!: string;
   @ApiProperty({ type: 'integer', format: 'int64' }) amountCents!: number;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true }) sourceAccountId!:
-    | string
-    | null;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiProperty({ type: String, format: 'uuid', nullable: true, example: null })
+  categoryId!: string | null;
+  @ApiProperty({ type: Boolean, nullable: true, example: null })
+  isEssential!: boolean | null;
+  @ApiProperty({
+    type: String,
+    enum: PaymentMethod,
+    nullable: true,
+    example: null,
+  })
+  paymentMethod!: PaymentMethod | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: null,
+  })
+  sourceAccountId!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: null,
+  })
   destinationAccountId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true, example: null })
+  incomeSourceId!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: null })
+  workProject!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: null })
+  notes!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) cancelledAt!:
-    | string
-    | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  cancelledAt!: string | null;
 }
 
 @ApiTags('investments')

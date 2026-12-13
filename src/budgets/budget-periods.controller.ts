@@ -25,37 +25,75 @@ import {
 import { BudgetsService } from './budgets.service';
 
 class BudgetPeriodResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ format: 'uuid' }) userId!: string;
-  @ApiProperty({ format: 'uuid' }) budgetId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  })
+  id!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '22222222-2222-4222-8222-222222222222',
+  })
+  userId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    example: '99999999-9999-4999-8999-999999999999',
+  })
+  budgetId!: string;
   @ApiProperty({ format: 'date', example: '2026-11-01' }) periodMonth!: string;
-  @ApiProperty({ type: 'integer', format: 'int64' })
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    minimum: 0,
+    example: 20000,
+    description: 'Valor reservado em centavos.',
+  })
   reservedAmountCents!: number;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  createdAt!: string;
+  @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
+  updatedAt!: string;
 }
 
 class BudgetPeriodUsageResponseDto {
-  @ApiProperty({ format: 'uuid' }) budgetPeriodId!: string;
-  @ApiProperty({ type: 'integer', format: 'int64' }) usedAmountCents!: number;
+  @ApiProperty({
+    format: 'uuid',
+    example: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  })
+  budgetPeriodId!: string;
+  @ApiProperty({ type: 'integer', format: 'int64', minimum: 0, example: 7500 })
+  usedAmountCents!: number;
 }
 
 class BudgetPeriodChoiceResponseDto extends BudgetPeriodResponseDto {
-  @ApiProperty({ type: 'integer', format: 'int64' }) usedAmountCents!: number;
-  @ApiProperty({ type: 'integer', format: 'int64' })
+  @ApiProperty({ type: 'integer', format: 'int64', minimum: 0, example: 7500 })
+  usedAmountCents!: number;
+  @ApiProperty({ type: 'integer', format: 'int64', minimum: 0, example: 12500 })
   remainingAmountCents!: number;
-  @ApiProperty() budgetName!: string;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true }) categoryId!:
-    | string
-    | null;
-  @ApiProperty() isActive!: boolean;
-  @ApiProperty({ format: 'date' }) startsOn!: string;
-  @ApiPropertyOptional({ format: 'date', nullable: true }) endsOn!:
-    | string
-    | null;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) archivedAt!:
-    | string
-    | null;
+  @ApiProperty({ example: 'Orçamento de alimentação' }) budgetName!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    example: '33333333-3333-4333-8333-333333333333',
+  })
+  categoryId!: string | null;
+  @ApiProperty({ example: true }) isActive!: boolean;
+  @ApiProperty({ format: 'date', example: '2026-11-01' }) startsOn!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: null,
+  })
+  endsOn!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  archivedAt!: string | null;
 }
 
 @ApiTags('budget-periods')

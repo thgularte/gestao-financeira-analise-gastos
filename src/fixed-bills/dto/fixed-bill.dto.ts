@@ -1,6 +1,5 @@
 import { Transform } from 'class-transformer';
-import { OmitType } from '@nestjs/mapped-types';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsInt,
@@ -50,24 +49,37 @@ export class CreateFixedBillDto {
     format: 'int64',
     minimum: 1,
     maximum: Number.MAX_SAFE_INTEGER,
+    example: 125000,
+    description: 'Valor estimado em centavos.',
   })
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)
   estimatedAmountCents!: number;
 
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 31, nullable: true })
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    maximum: 31,
+    nullable: true,
+    example: 10,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(31)
   expectedDay!: number | null;
 
-  @ApiProperty({ format: 'date' })
+  @ApiProperty({ format: 'date', example: '2026-11-01' })
   @IsCivilDate()
   startsOn!: string;
 
-  @ApiPropertyOptional({ format: 'date', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: null,
+  })
   @IsOptional()
   @IsCivilDate()
   @Validate(FixedBillEndAfterStart)
@@ -98,7 +110,11 @@ export class MonthDto {
 }
 
 export class FixedBillActionReasonDto {
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'Correção solicitada.',
+  })
   @IsOptional()
   @IsString()
   reason?: string | null;
@@ -110,13 +126,15 @@ export class PayFixedBillDto {
     format: 'int64',
     minimum: 1,
     maximum: Number.MAX_SAFE_INTEGER,
+    example: 125000,
+    description: 'Valor pago em centavos.',
   })
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)
   amountCents!: number;
 
-  @ApiProperty({ format: 'date' })
+  @ApiProperty({ format: 'date', example: '2026-11-10' })
   @IsCivilDate()
   paymentDate!: string;
 
@@ -129,7 +147,7 @@ export class PayFixedBillDto {
   @Matches(/^(PIX|DEBIT|BOLETO|CASH|OTHER)$/)
   paymentMethod!: 'PIX' | 'DEBIT' | 'BOLETO' | 'CASH' | 'OTHER';
 
-  @ApiProperty()
+  @ApiProperty({ example: true })
   @IsBoolean()
   isEssential!: boolean;
 }

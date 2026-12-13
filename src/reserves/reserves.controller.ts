@@ -39,31 +39,44 @@ class ReserveResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) userId!: string;
   @ApiProperty() name!: string;
-  @ApiPropertyOptional({ nullable: true }) description!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
+  description!: string | null;
   @ApiPropertyOptional({ type: 'integer', format: 'int64', nullable: true })
   targetAmountCents!: number | null;
   @ApiProperty() isActive!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) archivedAt!:
-    | string
-    | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  archivedAt!: string | null;
 }
 class ReserveSummaryResponseDto extends ReserveResponseDto {
   @ApiProperty({ type: 'integer', format: 'int64' }) balanceCents!: number;
-  @ApiProperty({ type: [Object] }) movements!: object[];
+  @ApiProperty({ type: () => [MovementResponseDto] })
+  movements!: MovementResponseDto[];
 }
 class MovementResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) reserveId!: string;
-  @ApiProperty({ enum: ['ADD', 'USE', 'RELEASE'] }) movementType!: string;
+  @ApiProperty({ enum: ['ADD', 'USE', 'RELEASE'] })
+  movementType!: 'ADD' | 'USE' | 'RELEASE';
   @ApiProperty({ type: 'integer', format: 'int64' }) amountCents!: number;
   @ApiProperty({ format: 'date' }) movementDate!: string;
-  @ApiPropertyOptional({ nullable: true }) notes!: string | null;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) cancelledAt!:
+  @ApiPropertyOptional({ type: String, nullable: true, example: null }) notes!:
     | string
     | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+  })
+  cancelledAt!: string | null;
 }
 class ReserveActionBodyDto {
   @ApiPropertyOptional() @IsOptional() @IsString() reason?: string;

@@ -19,7 +19,7 @@ export class CreateDebtDto {
   @Max(Number.MAX_SAFE_INTEGER)
   originalAmountCents!: number;
   @ApiProperty({ format: 'date' }) @IsCivilDate() debtDate!: string;
-  @ApiPropertyOptional({ format: 'date', nullable: true })
+  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @IsOptional()
   @IsCivilDate()
   expectedPaymentDate?: string | null;
@@ -36,9 +36,10 @@ export class RecordDebtPaymentDto {
 }
 
 export class UndoDebtPaymentDto {
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() reason?:
-    | string
-    | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  reason?: string | null;
 }
 
 export class DebtPaymentResponseDto {
@@ -54,9 +55,8 @@ export class DebtResponseDto {
   @ApiProperty() description!: string;
   @ApiProperty({ format: 'date' }) debtDate!: string;
   @ApiProperty() originalAmountCents!: number;
-  @ApiProperty({ format: 'date', nullable: true }) expectedPaymentDate!:
-    | string
-    | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true, example: null })
+  expectedPaymentDate!: string | null;
   @ApiProperty({ enum: ['OPEN', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'] })
   status!: string;
   @ApiProperty({ type: [DebtPaymentResponseDto] })
