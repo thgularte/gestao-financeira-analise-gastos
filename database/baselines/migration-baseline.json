@@ -1,0 +1,110 @@
+{
+  "baselineVersion": "0020",
+  "database": "db_finance_app_teste",
+  "serverVersion": "18.3",
+  "schemaFile": "database/baselines/db_finance_app_teste.schema.sql",
+  "schemaSha256": "79d0a8a2d5ed35177f1c030cddff23e90fb07040bd3d8b0f34b4de654be8de10",
+  "migrationFiles": [
+    {
+      "version": "0001",
+      "name": "0001_refresh_tokens.sql",
+      "sha256": "1e3732f475bc4f373c85ba3825fac74096bd36b5bec5aabb1219ed723a409c3e"
+    },
+    {
+      "version": "0002",
+      "name": "0002_fix_budget_linked_expense_correction.sql",
+      "sha256": "e58a8e334bed9c9e7aef348964e291a4b0a96f18fda8405da6ea326c1e15362c"
+    },
+    {
+      "version": "0003",
+      "name": "0003_archive_reserve_ignores_cancelled_movements.sql",
+      "sha256": "60685827a4d3dfe86a40bacfdbe38c5ecc8bfb5a843f3f6a7e5e70a71d7446ee"
+    },
+    {
+      "version": "0004",
+      "name": "0004_add_create_action_to_financial_change_log.sql",
+      "sha256": "badc1cb753c976f9e458f8e70497e3083a5eaa5e42201e8d868386b677358309"
+    },
+    {
+      "version": "0005",
+      "name": "0005_create_expense_with_reserve_use_log.sql",
+      "sha256": "143b06436a009fc6047ebc98a3147c4913c273fe9826dc90e848e8e5c640d536"
+    },
+    {
+      "version": "0006",
+      "name": "0006_create_expense_with_budget_log.sql",
+      "sha256": "1df4738f0e592c2d9f60230e6a45ae7f4c635403d911f68f384d61d4d35cca3e"
+    },
+    {
+      "version": "0007",
+      "name": "0007_create_loan_receivable_log.sql",
+      "sha256": "3e794fc0a68b49e01c17121293543d2506b6fa16d8f6161189d74021bbd5cbb3"
+    },
+    {
+      "version": "0008",
+      "name": "0008_record_loan_repayment_log.sql",
+      "sha256": "1b32e18e8392b4503fcd9b973f1c0ee41568ef0ee974d6c6a94948aa2f189b9c"
+    },
+    {
+      "version": "0009",
+      "name": "0009_create_debt_log.sql",
+      "sha256": "cf655a927e454b39760480a375d4dd36be0e75b7132545d1ccebdb37c58c1267"
+    },
+    {
+      "version": "0010",
+      "name": "0010_record_debt_payment_log.sql",
+      "sha256": "053e97eb0b6a98262459196e205ebcdd5ea1deefede79b280fd2349c59dde4fc"
+    },
+    {
+      "version": "0011",
+      "name": "0011_pay_card_statement_log.sql",
+      "sha256": "4adf77d6f420cc4d7157d928b3deba34096b6d5069f92647f49f83367ddf2fae"
+    },
+    {
+      "version": "0012",
+      "name": "0012_pay_fixed_bill_occurrence_log.sql",
+      "sha256": "8a4fbe35cb1f00d96d97d3c4b660954f9a8c625d60a959f77f1108cdcf79d95a"
+    },
+    {
+      "version": "0013",
+      "name": "0013_confirm_recurring_income_occurrence_log.sql",
+      "sha256": "7d4d5fce06a5fe85b58d0fbf25b5e8bc0ba624e63b4eef48a6c1a5c950749a7a"
+    },
+    {
+      "version": "0014",
+      "name": "0014_add_reserve_funds_log.sql",
+      "sha256": "233ae9fcc28bdb7fc13ddb45cdae93b240f382ef74b22a7080c3664a6c681f80"
+    },
+    {
+      "version": "0015",
+      "name": "0015_release_reserve_funds_log.sql",
+      "sha256": "862359132d5aed0ffc5fe4ff61dded6f55a4727b86bcb8202b8ee4c0871ba10e"
+    },
+    {
+      "version": "0016",
+      "name": "0016_create_credit_purchase_log.sql",
+      "sha256": "6d65e08fb3288c06bdf57da894bfea709962480eb04b92486a2786e3e0b10829"
+    },
+    {
+      "version": "0017",
+      "name": "0017_create_in_progress_credit_purchase_log.sql",
+      "sha256": "d8b7d9e7fab8cdede515ac6151b2f11436c741be7e640c2a2b6816845cdd3f6a"
+    },
+    {
+      "version": "0018",
+      "name": "0018_delete_account_if_unused_log.sql",
+      "sha256": "dbafba57472164ae5881531014859b7b6e58a45cc88c0394aaf682f3a58259dd"
+    },
+    {
+      "version": "0019",
+      "name": "0019_api_idempotency_keys.sql",
+      "sha256": "815c7f443036ad479349e37056a97b42dbd6e9398d668aaee64bd4b43d55927c"
+    },
+    {
+      "version": "0020",
+      "name": "0020_auth_rate_limits.sql",
+      "sha256": "87db725b3f1804f761eebbc0f9606cd87f18fe89cfdad6c1acf496c47c2585fc"
+    }
+  ],
+  "schemaFingerprint": "74bf2d616e52ef45b37342ef9042007234f76d8f94b65ec138eae0aa36f0250c"
+}

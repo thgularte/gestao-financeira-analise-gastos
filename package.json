@@ -20,7 +20,10 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-integration.json --runInBand",
     "test:integration": "jest --config ./test/jest-integration.json --runInBand",
-    "openapi:export": "ts-node -r tsconfig-paths/register scripts/export-openapi.ts"
+    "openapi:export": "ts-node -r tsconfig-paths/register scripts/export-openapi.ts",
+    "migrations:status": "node scripts/migrate.js --status",
+    "migrations:baseline": "node scripts/migrate.js --baseline",
+    "migrations:up": "node scripts/migrate.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.6",
