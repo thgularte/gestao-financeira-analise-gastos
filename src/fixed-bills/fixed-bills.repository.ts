@@ -136,6 +136,34 @@ export class FixedBillsRepository {
       return result.rows.map(mapFixedBillOccurrence);
     });
   }
+  async listForMonthPage(
+    userId: string,
+    month: string,
+    query: PaginationQueryDto,
+  ) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const [count, result] = await Promise.all([
+        client.query<{ total: string }>(
+          `SELECT COUNT(*)::text AS total FROM public.fixed_bill_occurrences
+           WHERE user_id=$1 AND period_month=$2::date`,
+          [userId, month],
+        ),
+        client.query<FixedBillOccurrenceRow>(
+          `SELECT ${occurrenceColumns} FROM public.fixed_bill_occurrences
+           WHERE user_id=$1 AND period_month=$2::date
+           ORDER BY created_at ASC,id ASC LIMIT $3 OFFSET $4`,
+          [userId, month, query.pageSize, offset],
+        ),
+      ]);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapFixedBillOccurrence),
+      };
+    });
+  }
   async pay(userId: string, occurrenceId: string, input: PayFixedBillDto) {
     await this.database.withUserTransaction(userId, (client) =>
       client.query(

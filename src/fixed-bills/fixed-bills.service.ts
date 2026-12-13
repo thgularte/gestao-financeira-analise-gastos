@@ -41,6 +41,9 @@ export class FixedBillsService {
   listForMonth(userId: string, month: string) {
     return this.repository.listForMonth(userId, month);
   }
+  listForMonthPage(userId: string, month: string, query: PaginationQueryDto) {
+    return this.repository.listForMonthPage(userId, month, query);
+  }
   pay(userId: string, id: string, input: PayFixedBillDto) {
     return this.repository.pay(userId, id, input);
   }

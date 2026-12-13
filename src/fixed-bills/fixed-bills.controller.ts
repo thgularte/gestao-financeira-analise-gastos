@@ -35,6 +35,7 @@ import {
 } from './dto/fixed-bill.dto';
 import { FixedBillsService } from './fixed-bills.service';
 import { FixedBillsPageQueryDto } from './dto/fixed-bills-page-query.dto';
+import { FixedBillOccurrencesPageQueryDto } from './dto/fixed-bill-occurrences-page-query.dto';
 
 class FixedBillResponseDto {
   @ApiProperty({
@@ -159,6 +160,14 @@ class OccurrenceResponseDto {
   @ApiProperty({ format: 'date-time', example: '2026-11-01T12:00:00.000Z' })
   updatedAt!: string;
 }
+class OccurrencePageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: [OccurrenceResponseDto] })
+  entries!: OccurrenceResponseDto[];
+}
 class ReasonDto {
   @ApiPropertyOptional({
     type: String,
@@ -273,6 +282,15 @@ export class FixedBillOccurrencesController {
   @ApiOkResponse({ type: [OccurrenceResponseDto] })
   list(@CurrentUserId() uid: string, @Query() dto: MonthDto) {
     return this.service.listForMonth(uid, dto.month);
+  }
+  @Get('page')
+  @ApiOperation({ summary: 'Lista ocorrências mensais com paginação aditiva' })
+  @ApiOkResponse({ type: OccurrencePageDto })
+  listPage(
+    @CurrentUserId() uid: string,
+    @Query() dto: FixedBillOccurrencesPageQueryDto,
+  ) {
+    return this.service.listForMonthPage(uid, dto.month, dto);
   }
   @Post(':id/payments')
   @HttpCode(HttpStatus.NO_CONTENT)
