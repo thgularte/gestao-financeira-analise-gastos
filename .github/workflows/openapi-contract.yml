@@ -1,0 +1,50 @@
+name: OpenAPI contract
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Check backend changes against frontend baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+        with:
+          path: gestao-financeira-analise-gastos
+
+      - name: Checkout frontend contract baseline
+        uses: actions/checkout@v4
+        with:
+          repository: thgularte/finance-app
+          path: finance-app
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            finance-app/package-lock.json
+            gestao-financeira-analise-gastos/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: finance-app
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: gestao-financeira-analise-gastos
+
+      - name: Generate types and reject breaking contract changes
+        run: npm run api:check-contract
+        working-directory: finance-app
+
+      - name: Ensure generated types and baseline are committed
+        run: git diff --exit-code -- docs/openapi-baseline.json src/infrastructure/api/generated
+        working-directory: finance-app
