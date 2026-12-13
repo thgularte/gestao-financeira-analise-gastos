@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CreateBudgetDto } from './dto/budget.dto';
 import { BudgetsRepository } from './budgets.repository';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class BudgetsService {
@@ -8,6 +9,10 @@ export class BudgetsService {
 
   listAll(userId: string) {
     return this.budgets.listAll(userId);
+  }
+
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.budgets.listPage(userId, query);
   }
 
   create(userId: string, input: CreateBudgetDto) {

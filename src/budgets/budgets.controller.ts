@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiProperty,
   ApiPropertyOptional,
   ApiTags,
@@ -12,6 +13,7 @@ import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
 import { CreateBudgetDto } from './dto/budget.dto';
 import { BudgetsService } from './budgets.service';
+import { BudgetsPageQueryDto } from './dto/budgets-page-query.dto';
 
 export class BudgetResponseDto {
   @ApiProperty({
@@ -62,6 +64,17 @@ export class BudgetResponseDto {
   archivedAt!: string | null;
 }
 
+class BudgetPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 })
+  page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 })
+  total!: number;
+  @ApiProperty({ type: [BudgetResponseDto] })
+  entries!: BudgetResponseDto[];
+}
+
 @ApiTags('budgets')
 @ApiBearerAuth()
 @ApiCommonErrors()
@@ -74,6 +87,34 @@ export class BudgetsController {
   @ApiOkResponse({ type: [BudgetResponseDto] })
   listAll(@CurrentUserId() userId: string) {
     return this.budgets.listAll(userId);
+  }
+
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista orçamentos com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiOkResponse({ type: BudgetPageDto })
+  listPage(
+    @CurrentUserId() userId: string,
+    @Query() query: BudgetsPageQueryDto,
+  ) {
+    return this.budgets.listPage(userId, query);
   }
 
   @Post()

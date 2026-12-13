@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { safeBigintToNumber } from '../common/money/money';
 import { CreateBudgetDto } from './dto/budget.dto';
 import {
@@ -32,6 +33,28 @@ export class BudgetsRepository {
         [userId],
       );
       return result.rows.map(mapBudget);
+    });
+  }
+
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const count = await client.query<{ total: string }>(
+        'SELECT COUNT(*)::text AS total FROM public.budgets WHERE user_id = $1',
+        [userId],
+      );
+      const result = await client.query<BudgetRow>(
+        `SELECT ${budgetColumns} FROM public.budgets WHERE user_id = $1
+         ORDER BY starts_on DESC, created_at DESC, id ASC
+         LIMIT $2 OFFSET $3`,
+        [userId, query.pageSize, offset],
+      );
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapBudget),
+      };
     });
   }
 
