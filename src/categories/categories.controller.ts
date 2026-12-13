@@ -27,6 +27,8 @@ import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { CategoryPageDto } from './dto/category-page.dto';
+import { CategoriesPageQueryDto } from './dto/categories-page-query.dto';
 
 @ApiTags('categories')
 @ApiBearerAuth()
@@ -40,6 +42,35 @@ export class CategoriesController {
   @ApiOkResponse({ type: CategoryResponseDto, isArray: true })
   list(@CurrentUserId() userId: string, @Query() query: ActiveQueryDto) {
     return this.categories.list(userId, query.active === 'true');
+  }
+
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista categorias com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiQuery({ name: 'active', required: false, enum: ['true', 'false'] })
+  @ApiOkResponse({ type: CategoryPageDto })
+  listPage(
+    @CurrentUserId() userId: string,
+    @Query() query: CategoriesPageQueryDto,
+  ) {
+    return this.categories.listPage(userId, query, query.active === 'true');
   }
   @Post()
   @ApiCreatedResponse({ type: CategoryResponseDto })

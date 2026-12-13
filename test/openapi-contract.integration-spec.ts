@@ -56,6 +56,7 @@ describe('OpenAPI contract', () => {
       '/api/v1/accounts',
       '/api/v1/accounts/page',
       '/api/v1/categories',
+      '/api/v1/categories/page',
       '/api/v1/income-sources',
       '/api/v1/transactions',
       '/api/v1/cards',
@@ -90,7 +91,7 @@ describe('OpenAPI contract', () => {
         ).length,
       0,
     );
-    expect(operationCount).toBe(117);
+    expect(operationCount).toBe(118);
   });
 
   it('documents the additive account pagination route and bounded query parameters', async () => {
@@ -137,6 +138,42 @@ describe('OpenAPI contract', () => {
         }),
       }),
     );
+  });
+
+  it('documents the additive category pagination route and response envelope', async () => {
+    const contract = await request(app.getHttpServer())
+      .get('/api/docs-json')
+      .expect(200);
+    const operation = contract.body.paths['/api/v1/categories/page'].get;
+
+    expect(operation.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'page',
+          in: 'query',
+          schema: expect.objectContaining({ type: 'integer', minimum: 0 }),
+        }),
+        expect.objectContaining({
+          name: 'pageSize',
+          in: 'query',
+          schema: expect.objectContaining({
+            type: 'integer',
+            minimum: 1,
+            maximum: 100,
+          }),
+        }),
+        expect.objectContaining({ name: 'active', in: 'query' }),
+      ]),
+    );
+    expect(
+      operation.responses['200'].content['application/json'].schema,
+    ).toEqual({ $ref: '#/components/schemas/CategoryPageDto' });
+    expect(
+      contract.body.components.schemas.CategoryPageDto.properties.entries,
+    ).toEqual({
+      type: 'array',
+      items: { $ref: '#/components/schemas/CategoryResponseDto' },
+    });
   });
 
   it('documents an optional idempotency key on every non-auth write operation', async () => {
