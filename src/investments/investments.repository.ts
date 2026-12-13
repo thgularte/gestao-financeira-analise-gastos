@@ -39,6 +39,29 @@ export class InvestmentsRepository {
     });
   }
 
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const count = await client.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM public.investments
+         WHERE user_id=$1 AND is_active=true AND archived_at IS NULL`,
+        [userId],
+      );
+      const result = await client.query<InvestmentRow>(
+        `SELECT ${investmentColumns} FROM public.investments
+         WHERE user_id=$1 AND is_active=true AND archived_at IS NULL
+         ORDER BY created_at DESC,id ASC LIMIT $2 OFFSET $3`,
+        [userId, query.pageSize, offset],
+      );
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapInvestment),
+      };
+    });
+  }
+
   create(userId: string, dto: InvestmentCreateDto) {
     return this.database.withUserTransaction(userId, async (client) => {
       const r = await client.query<InvestmentRow>(
@@ -99,6 +122,32 @@ export class InvestmentsRepository {
         [userId],
       );
       return r.rows.map(mapValuation);
+    });
+  }
+
+  listActiveValuationsPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const [count, result] = await Promise.all([
+        client.query<{ total: string }>(
+          `SELECT COUNT(*)::text AS total FROM public.investment_valuations
+           WHERE user_id=$1 AND cancelled_at IS NULL`,
+          [userId],
+        ),
+        client.query<ValuationRow>(
+          `SELECT ${valuationColumns} FROM public.investment_valuations
+           WHERE user_id=$1 AND cancelled_at IS NULL
+           ORDER BY valuation_date DESC,created_at DESC,id ASC
+           LIMIT $2 OFFSET $3`,
+          [userId, query.pageSize, offset],
+        ),
+      ]);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapValuation),
+      };
     });
   }
 

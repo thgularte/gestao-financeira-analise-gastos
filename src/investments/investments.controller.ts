@@ -39,6 +39,7 @@ import {
 } from './dto/investment.dto';
 import { InvestmentsService } from './investments.service';
 import { InvestmentsPageQueryDto } from './dto/investments-page-query.dto';
+import { InvestmentValuationsPageQueryDto } from './dto/investment-valuations-page-query.dto';
 
 class InvestmentResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -67,6 +68,14 @@ class InvestmentPageDto {
   total!: number;
   @ApiProperty({ type: [InvestmentResponseDto] })
   entries!: InvestmentResponseDto[];
+}
+class ValuationPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: () => [ValuationResponseDto] })
+  entries!: ValuationResponseDto[];
 }
 class ValuationResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -225,6 +234,15 @@ export class InvestmentsController {
   @ApiOkResponse({ type: [ValuationResponseDto] })
   activeValuations(@CurrentUserId() uid: string) {
     return this.service.activeValuations(uid);
+  }
+  @Get('valuations/active/page')
+  @ApiOperation({ summary: 'Lista avaliações ativas com paginação aditiva' })
+  @ApiOkResponse({ type: ValuationPageDto })
+  activeValuationsPage(
+    @CurrentUserId() uid: string,
+    @Query() query: InvestmentValuationsPageQueryDto,
+  ) {
+    return this.service.activeValuationsPage(uid, query);
   }
   @Put('valuations/:id')
   @ApiOkResponse({ type: ValuationResponseDto })
