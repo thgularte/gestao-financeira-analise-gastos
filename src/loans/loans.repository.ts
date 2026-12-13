@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { safeBigintToNumber } from '../common/money/money';
 import { CreateLoanDto, RecordLoanRepaymentDto } from './dto/loan.dto';
 
@@ -70,6 +71,40 @@ export class LoansRepository {
       );
       const grouped = groupBy(repayments.rows, (row) => row.loan_receivable_id);
       return loans.rows.map((row) => mapLoan(row, grouped.get(row.id) ?? []));
+    });
+  }
+
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const count = await client.query<{ total: string }>(
+        'SELECT COUNT(*)::text AS total FROM public.loan_receivables WHERE user_id=$1',
+        [userId],
+      );
+      const loans = await client.query<LoanRow>(
+        `SELECT id,user_id,person_name,description,loan_date,original_amount_cents,
+          expected_payment_date,status,disbursement_transaction_id,created_at,updated_at
+         FROM public.loan_receivables WHERE user_id=$1
+         ORDER BY loan_date DESC,id ASC LIMIT $2 OFFSET $3`,
+        [userId, query.pageSize, offset],
+      );
+      const repayments = loans.rows.length
+        ? await client.query<RepaymentRow>(
+            `SELECT id,loan_receivable_id,amount_cents,payment_date FROM public.loan_repayments
+             WHERE user_id=$1 AND loan_receivable_id=ANY($2::uuid[]) AND cancelled_at IS NULL
+             ORDER BY payment_date DESC,created_at DESC`,
+            [userId, loans.rows.map((row) => row.id)],
+          )
+        : { rows: [] as RepaymentRow[] };
+      const grouped = groupBy(repayments.rows, (row) => row.loan_receivable_id);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: loans.rows.map((row) =>
+          mapLoan(row, grouped.get(row.id) ?? []),
+        ),
+      };
     });
   }
 
