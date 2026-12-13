@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { safeBigintToNumber } from '../common/money/money';
 import { CreateDebtDto, RecordDebtPaymentDto } from './dto/debt.dto';
 
@@ -68,6 +69,40 @@ export class DebtsRepository {
       );
       const grouped = groupBy(payments.rows, (row) => row.debt_id);
       return debts.rows.map((row) => mapDebt(row, grouped.get(row.id) ?? []));
+    });
+  }
+
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const count = await client.query<{ total: string }>(
+        'SELECT COUNT(*)::text AS total FROM public.debts WHERE user_id=$1',
+        [userId],
+      );
+      const debts = await client.query<DebtRow>(
+        `SELECT id,user_id,creditor_name,description,debt_date,original_amount_cents,
+          expected_payment_date,status,created_at,updated_at
+         FROM public.debts WHERE user_id=$1
+         ORDER BY debt_date DESC,id ASC LIMIT $2 OFFSET $3`,
+        [userId, query.pageSize, offset],
+      );
+      const payments = debts.rows.length
+        ? await client.query<PaymentRow>(
+            `SELECT id,debt_id,amount_cents,payment_date FROM public.debt_payments
+             WHERE user_id=$1 AND debt_id=ANY($2::uuid[]) AND cancelled_at IS NULL
+             ORDER BY payment_date DESC,created_at DESC`,
+            [userId, debts.rows.map((row) => row.id)],
+          )
+        : { rows: [] as PaymentRow[] };
+      const grouped = groupBy(payments.rows, (row) => row.debt_id);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: debts.rows.map((row) =>
+          mapDebt(row, grouped.get(row.id) ?? []),
+        ),
+      };
     });
   }
 

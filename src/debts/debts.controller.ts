@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -14,6 +15,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiProperty,
   ApiTags,
 } from '@nestjs/swagger';
@@ -26,6 +28,18 @@ import {
   UndoDebtPaymentDto,
 } from './dto/debt.dto';
 import { DebtsService } from './debts.service';
+import { DebtsPageQueryDto } from './dto/debts-page-query.dto';
+
+class DebtPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 })
+  page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 })
+  total!: number;
+  @ApiProperty({ type: [DebtResponseDto] })
+  entries!: DebtResponseDto[];
+}
 
 class DebtIdResponseDto {
   @ApiProperty() id!: string;
@@ -43,6 +57,31 @@ export class DebtsController {
   @ApiOkResponse({ type: [DebtResponseDto] })
   list(@CurrentUserId() userId: string) {
     return this.debts.list(userId);
+  }
+
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista dívidas com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiOkResponse({ type: DebtPageDto })
+  listPage(@CurrentUserId() userId: string, @Query() query: DebtsPageQueryDto) {
+    return this.debts.listPage(userId, query);
   }
 
   @Post()
