@@ -1,12 +1,16 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateRecurringIncomeDto } from './dto/recurring-income.dto';
 import { RecurringIncomesRepository } from './recurring-incomes.repository';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class RecurringIncomesService {
   constructor(private readonly repository: RecurringIncomesRepository) {}
   listAll(uid: string) {
     return this.repository.listAll(uid);
+  }
+  listPage(uid: string, query: PaginationQueryDto) {
+    return this.repository.listPage(uid, query);
   }
   create(uid: string, dto: CreateRecurringIncomeDto) {
     this.validateEnd(dto);

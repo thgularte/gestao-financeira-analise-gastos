@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CreateRecurringIncomeDto } from './dto/recurring-income.dto';
 import {
   mapRecurringIncome,
@@ -21,6 +22,26 @@ export class RecurringIncomesRepository {
         [userId],
       );
       return r.rows.map(mapRecurringIncome);
+    });
+  }
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const count = await client.query<{ total: string }>(
+        'SELECT COUNT(*)::text AS total FROM public.recurring_incomes WHERE user_id=$1',
+        [userId],
+      );
+      const result = await client.query<RecurringIncomeRow>(
+        `SELECT ${incomeColumns} FROM public.recurring_incomes WHERE user_id=$1
+         ORDER BY starts_on DESC,created_at DESC,id ASC LIMIT $2 OFFSET $3`,
+        [userId, query.pageSize, offset],
+      );
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapRecurringIncome),
+      };
     });
   }
   async create(userId: string, input: CreateRecurringIncomeDto) {
@@ -58,7 +79,13 @@ export class RecurringIncomesRepository {
           input.isActive ?? true,
         ],
       );
-      return mapRecurringIncome(r.rows[0]);
+      const created = mapRecurringIncome(r.rows[0]);
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'RECURRING_INCOME_CONFIG', $2, 'CREATE', '{}'::jsonb, $3::jsonb, $4)`,
+        [userId, created.id, JSON.stringify(created), null],
+      );
+      return created;
     });
   }
   async update(

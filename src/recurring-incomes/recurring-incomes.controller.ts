@@ -18,6 +18,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiProperty,
   ApiPropertyOptional,
   ApiTags,
@@ -32,6 +33,7 @@ import {
   RecurringMonthDto,
 } from './dto/recurring-income.dto';
 import { RecurringIncomesService } from './recurring-incomes.service';
+import { RecurringIncomesPageQueryDto } from './dto/recurring-incomes-page-query.dto';
 
 class RecurringIncomeResponseDto {
   @ApiProperty({
@@ -99,6 +101,16 @@ class RecurringIncomeResponseDto {
     example: null,
   })
   archivedAt!: string | null;
+}
+class RecurringIncomePageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 })
+  page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 })
+  total!: number;
+  @ApiProperty({ type: [RecurringIncomeResponseDto] })
+  entries!: RecurringIncomeResponseDto[];
 }
 class IncomeSourceSummaryDto {
   @ApiProperty({
@@ -235,6 +247,34 @@ export class RecurringIncomesController {
   @ApiOkResponse({ type: [RecurringIncomeResponseDto] })
   list(@CurrentUserId() uid: string) {
     return this.service.listAll(uid);
+  }
+  @Get('page')
+  @ApiOperation({
+    summary:
+      'Lista receitas recorrentes com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiOkResponse({ type: RecurringIncomePageDto })
+  listPage(
+    @CurrentUserId() uid: string,
+    @Query() query: RecurringIncomesPageQueryDto,
+  ) {
+    return this.service.listPage(uid, query);
   }
   @Post()
   @ApiOperation({ summary: 'Cria configuração de receita recorrente' })
