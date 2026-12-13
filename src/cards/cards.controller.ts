@@ -24,6 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CreateCardDto, UpdateCardMetadataDto } from './dto/card.dto';
 import {
   CancelCreditPurchaseDto,
@@ -110,6 +111,14 @@ class CancelledPurchaseResponseDto {
   @ApiProperty({ example: 'Compra parcelada cancelada' }) description!: string;
   @ApiProperty({ format: 'date-time', example: '2026-11-21T12:00:00.000Z' })
   cancelledAt!: string;
+}
+class CancelledPurchasePageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: [CancelledPurchaseResponseDto] })
+  entries!: CancelledPurchaseResponseDto[];
 }
 class MonthlyInstallmentResponseDto {
   @ApiProperty({ format: 'date', example: '2026-12-01' })
@@ -264,6 +273,17 @@ export class CardsController {
   @ApiOkResponse({ type: [CancelledPurchaseResponseDto] })
   listCancelled(@CurrentUserId() uid: string) {
     return this.cards.listCancelled(uid);
+  }
+  @Get('purchases/cancelled/page')
+  @ApiOperation({
+    summary: 'Lista compras canceladas com paginação aditiva',
+  })
+  @ApiOkResponse({ type: CancelledPurchasePageDto })
+  listCancelledPage(
+    @CurrentUserId() uid: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.cards.listCancelledPage(uid, query);
   }
   @Get('installments')
   @ApiOperation({ summary: 'Lista parcelas de uma competência de fatura' })

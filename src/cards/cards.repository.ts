@@ -256,6 +256,31 @@ export class CardsRepository {
       return r.rows.map(mapCancelledPurchase);
     });
   }
+  async listCancelledPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const [count, result] = await Promise.all([
+        client.query<{ total: string }>(
+          `SELECT COUNT(*)::text AS total FROM public.credit_purchases
+           WHERE user_id=$1 AND cancelled_at IS NOT NULL`,
+          [userId],
+        ),
+        client.query<CancelledPurchaseRow>(
+          `SELECT id AS purchase_id,description,cancelled_at
+           FROM public.credit_purchases
+           WHERE user_id=$1 AND cancelled_at IS NOT NULL
+           ORDER BY cancelled_at DESC,id ASC LIMIT $2 OFFSET $3`,
+          [userId, query.pageSize, offset],
+        ),
+      ]);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapCancelledPurchase),
+      };
+    });
+  }
   async listInstallments(userId: string, month: string) {
     return this.database.withUserTransaction(userId, async (client) => {
       const r = await client.query<InstallmentRow>(

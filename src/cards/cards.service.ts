@@ -67,6 +67,9 @@ export class CardsService {
   listCancelled(userId: string) {
     return this.repository.listCancelled(userId);
   }
+  listCancelledPage(userId: string, query: PaginationQueryDto) {
+    return this.repository.listCancelledPage(userId, query);
+  }
   listInstallments(userId: string, month: string) {
     return this.repository.listInstallments(userId, month);
   }
