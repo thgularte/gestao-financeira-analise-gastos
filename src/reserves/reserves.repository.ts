@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import {
   CreateReserveDto,
   ReserveMovementDto,
@@ -56,6 +57,62 @@ export class ReservesRepository {
         }
         return { ...reserve, balanceCents: balance, movements: all };
       });
+    });
+  }
+
+  listPage(userId: string, query: PaginationQueryDto, active?: boolean) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const filter = active ?? null;
+      const count = await client.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM public.reserves
+         WHERE user_id=$1 AND ($2::boolean IS NULL OR is_active=$2)`,
+        [userId, filter],
+      );
+      const result = await client.query<ReserveRow>(
+        `SELECT ${reserveColumns} FROM public.reserves
+         WHERE user_id=$1 AND ($2::boolean IS NULL OR is_active=$2)
+         ORDER BY is_active DESC,created_at DESC,id ASC LIMIT $3 OFFSET $4`,
+        [userId, filter, query.pageSize, offset],
+      );
+      const reserves = result.rows.map(mapReserveRow);
+      const movements = reserves.length
+        ? await client.query<ReserveMovementRow>(
+            `SELECT ${movementColumns} FROM public.reserve_movements
+             WHERE user_id=$1 AND reserve_id=ANY($2::uuid[])
+             ORDER BY movement_date,created_at,id`,
+            [userId, reserves.map((reserve) => reserve.id)],
+          )
+        : { rows: [] as ReserveMovementRow[] };
+      const grouped = new Map<
+        string,
+        ReturnType<typeof mapReserveMovement>[]
+      >();
+      for (const row of movements.rows) {
+        const items = grouped.get(row.reserve_id) ?? [];
+        items.push(mapReserveMovement(row));
+        grouped.set(row.reserve_id, items);
+      }
+      const entries = reserves.map((reserve) => {
+        const all = grouped.get(reserve.id) ?? [];
+        let balance = 0;
+        for (const movement of all) {
+          if (movement.cancelledAt) continue;
+          balance +=
+            movement.movementType === 'ADD'
+              ? movement.amountCents
+              : -movement.amountCents;
+          if (!Number.isSafeInteger(balance))
+            throw new RangeError('Reserve balance exceeds safe integer range');
+        }
+        return { ...reserve, balanceCents: balance, movements: all };
+      });
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries,
+      };
     });
   }
 

@@ -18,6 +18,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiProperty,
   ApiPropertyOptional,
   ApiTags,
@@ -34,6 +35,7 @@ import {
   UpdateReserveDto,
 } from './dto/reserve.dto';
 import { ReservesService } from './reserves.service';
+import { ReservesPageQueryDto } from './dto/reserves-page-query.dto';
 
 class ReserveResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -58,6 +60,16 @@ class ReserveSummaryResponseDto extends ReserveResponseDto {
   @ApiProperty({ type: 'integer', format: 'int64' }) balanceCents!: number;
   @ApiProperty({ type: () => [MovementResponseDto] })
   movements!: MovementResponseDto[];
+}
+class ReservePageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 })
+  page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 })
+  total!: number;
+  @ApiProperty({ type: [ReserveSummaryResponseDto] })
+  entries!: ReserveSummaryResponseDto[];
 }
 class MovementResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -94,6 +106,35 @@ export class ReservesController {
   list(@CurrentUserId() uid: string, @Query() query: ActiveReserveQueryDto) {
     return this.service.list(
       uid,
+      query.active === undefined ? undefined : query.active === 'true',
+    );
+  }
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista reservas com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiQuery({ name: 'active', required: false, enum: ['true', 'false'] })
+  @ApiOkResponse({ type: ReservePageDto })
+  listPage(@CurrentUserId() uid: string, @Query() query: ReservesPageQueryDto) {
+    return this.service.listPage(
+      uid,
+      query,
       query.active === undefined ? undefined : query.active === 'true',
     );
   }

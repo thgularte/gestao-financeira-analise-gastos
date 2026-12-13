@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ReservesRepository } from './reserves.repository';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import {
   CreateReserveDto,
   ReserveMovementDto,
@@ -11,6 +12,9 @@ export class ReservesService {
   constructor(private readonly repository: ReservesRepository) {}
   list(userId: string, active?: boolean) {
     return this.repository.list(userId, active);
+  }
+  listPage(userId: string, query: PaginationQueryDto, active?: boolean) {
+    return this.repository.listPage(userId, query, active);
   }
   create(userId: string, dto: CreateReserveDto) {
     return this.repository.create(userId, dto);
