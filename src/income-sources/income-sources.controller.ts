@@ -27,6 +27,8 @@ import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
 import { CreateIncomeSourceDto } from './dto/create-income-source.dto';
 import { UpdateIncomeSourceDto } from './dto/update-income-source.dto';
 import { IncomeSourcesService } from './income-sources.service';
+import { IncomeSourcePageDto } from './dto/income-source-page.dto';
+import { IncomeSourcePageQueryDto } from './dto/income-source-page-query.dto';
 
 @ApiTags('income-sources')
 @ApiBearerAuth()
@@ -40,6 +42,35 @@ export class IncomeSourcesController {
   @ApiOkResponse({ type: IncomeSourceResponseDto, isArray: true })
   list(@CurrentUserId() userId: string, @Query() query: ActiveQueryDto) {
     return this.sources.list(userId, query.active === 'true');
+  }
+
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista fontes de renda com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiQuery({ name: 'active', required: false, enum: ['true', 'false'] })
+  @ApiOkResponse({ type: IncomeSourcePageDto })
+  listPage(
+    @CurrentUserId() userId: string,
+    @Query() query: IncomeSourcePageQueryDto,
+  ) {
+    return this.sources.listPage(userId, query, query.active === 'true');
   }
   @Post()
   @ApiCreatedResponse({ type: IncomeSourceResponseDto })
