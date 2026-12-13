@@ -76,6 +76,9 @@ export class CardsService {
   listStatements(userId: string, today: string) {
     return this.repository.listStatements(userId, today);
   }
+  listStatementsPage(userId: string, today: string, query: PaginationQueryDto) {
+    return this.repository.listStatements(userId, today, query);
+  }
   payStatement(
     userId: string,
     id: string,

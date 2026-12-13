@@ -290,24 +290,40 @@ export class CardsRepository {
       return r.rows.map(mapMonthlyInstallment);
     });
   }
-  async listStatements(userId: string, today: string) {
+  async listStatements(
+    userId: string,
+    today: string,
+    query?: PaginationQueryDto,
+  ) {
     return this.database.withUserTransaction(userId, async (client) => {
-      const statements = await client.query<StatementRow>(
-        `SELECT s.id,s.card_id,c.name AS card_name,s.statement_month,s.closing_date,s.due_date,s.status,
+      const statementSql = `SELECT s.id,s.card_id,c.name AS card_name,s.statement_month,s.closing_date,s.due_date,s.status,
         coalesce(i.total_cents,0)::bigint AS total_amount_cents,coalesce(p.paid_cents,0)::bigint AS paid_amount_cents
         FROM public.card_statements s JOIN public.cards c ON c.user_id=s.user_id AND c.id=s.card_id
         LEFT JOIN LATERAL (SELECT sum(amount_cents) total_cents FROM public.credit_installments WHERE user_id=s.user_id AND statement_id=s.id) i ON true
         LEFT JOIN LATERAL (SELECT sum(amount_cents) paid_cents FROM public.card_statement_payments WHERE user_id=s.user_id AND statement_id=s.id) p ON true
-        WHERE s.user_id=$1 ORDER BY s.statement_month DESC`,
-        [userId],
-      );
+        WHERE s.user_id=$1 ORDER BY s.statement_month DESC${query ? ',s.card_id ASC,s.id ASC LIMIT $2 OFFSET $3' : ''}`;
+      const statementParams = query
+        ? [userId, query.pageSize, query.page * query.pageSize]
+        : [userId];
+      const [statements, count] = await Promise.all([
+        client.query<StatementRow>(statementSql, statementParams),
+        query
+          ? client.query<{ total: string }>(
+              `SELECT COUNT(*)::text AS total FROM public.card_statements WHERE user_id=$1`,
+              [userId],
+            )
+          : Promise.resolve(undefined),
+      ]);
+      const installmentIds = query
+        ? statements.rows.map((statement) => statement.id)
+        : undefined;
       const installments = await client.query<StatementInstallmentRow>(
         `SELECT i.statement_id,i.credit_purchase_id,i.installment_number,i.installment_count,i.amount_cents,
         p.category_id,c.name category_name,p.notes,p.is_essential,p.description,p.tracking_start_installment,p.purchase_date,p.total_amount_cents,p.card_id,p.first_statement_month
         FROM public.credit_installments i JOIN public.credit_purchases p ON p.user_id=i.user_id AND p.id=i.credit_purchase_id
         LEFT JOIN public.categories c ON c.user_id=p.user_id AND c.id=p.category_id
-        WHERE i.user_id=$1 ORDER BY i.statement_month,i.installment_number`,
-        [userId],
+        WHERE i.user_id=$1${query ? ' AND i.statement_id=ANY($2::uuid[])' : ''} ORDER BY i.statement_month,i.installment_number`,
+        query ? [userId, installmentIds] : [userId],
       );
       const categories = await client.query<{ id: string; name: string }>(
         `SELECT id,name FROM public.categories WHERE user_id=$1 AND is_active=true ORDER BY name`,
@@ -319,7 +335,7 @@ export class CardsRepository {
         arr.push(x);
         byStatement.set(x.statement_id, arr);
       }
-      return statements.rows.map((s) => ({
+      const entries = statements.rows.map((s) => ({
         id: s.id,
         cardId: s.card_id,
         cardName: s.card_name,
@@ -361,6 +377,15 @@ export class CardsRepository {
         })),
         categories: categories.rows,
       }));
+      if (query) {
+        return {
+          page: query.page,
+          pageSize: query.pageSize,
+          total: Number(count?.rows[0].total ?? 0),
+          entries,
+        };
+      }
+      return entries;
     });
   }
   async payStatement(

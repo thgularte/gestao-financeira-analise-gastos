@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsBooleanString, IsOptional } from 'class-validator';
 import { IsCivilDate } from '../../common/dates/civil-date';
 import { Matches } from 'class-validator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 export class CardsQueryDto {
   @ApiProperty({ required: false, enum: ['true', 'false'] })
@@ -10,6 +11,11 @@ export class CardsQueryDto {
   active?: string;
 }
 export class StatementQueryDto {
+  @ApiProperty({ format: 'date', example: '2026-11-21' })
+  @IsCivilDate()
+  today!: string;
+}
+export class StatementPageQueryDto extends PaginationQueryDto {
   @ApiProperty({ format: 'date', example: '2026-11-21' })
   @IsCivilDate()
   today!: string;

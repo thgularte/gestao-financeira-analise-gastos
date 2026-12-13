@@ -36,6 +36,7 @@ import {
 import {
   CardsQueryDto,
   InstallmentQueryDto,
+  StatementPageQueryDto,
   StatementQueryDto,
 } from './dto/card-query.dto';
 import { PayCardStatementDto } from './dto/card-statement-payment.dto';
@@ -337,6 +338,14 @@ class StatementResponseDto {
   @ApiProperty({ type: [StatementCategoryResponseDto] })
   categories!: StatementCategoryResponseDto[];
 }
+class StatementPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: [StatementResponseDto] })
+  entries!: StatementResponseDto[];
+}
 class StatementPaymentResponseDto {
   @ApiProperty({ format: 'uuid' }) paymentId!: string;
   @ApiProperty({ format: 'uuid' }) transactionId!: string;
@@ -353,6 +362,12 @@ class StatementPaymentResponseDto {
 @Controller({ path: 'card-statements', version: '1' })
 export class CardStatementsController {
   constructor(private readonly cards: CardsService) {}
+  @Get('page')
+  @ApiOperation({ summary: 'Lista faturas com paginação aditiva' })
+  @ApiOkResponse({ type: StatementPageDto })
+  listPage(@CurrentUserId() uid: string, @Query() q: StatementPageQueryDto) {
+    return this.cards.listStatementsPage(uid, q.today, q);
+  }
   @Get()
   @ApiOperation({
     summary: 'Lista faturas enriquecidas com compras, parcelas e pagamentos',
