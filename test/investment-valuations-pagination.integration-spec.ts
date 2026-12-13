@@ -14,6 +14,8 @@ describe('Investment valuations pagination rollout', () => {
   let userBId: string;
   let tokenA: string;
   let tokenB: string;
+  let investmentAId: string;
+  let investmentBId: string;
   const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const password = 'Integration-Password-123';
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -33,7 +35,7 @@ describe('Investment valuations pagination rollout', () => {
     };
   }
 
-  async function createValuation(token: string, name: string, date: string) {
+  async function createInvestment(token: string, name: string) {
     const account = await request(app.getHttpServer())
       .post('/api/v1/accounts')
       .set(auth(token))
@@ -49,8 +51,16 @@ describe('Investment valuations pagination rollout', () => {
       .set(auth(token))
       .send({ accountId: account.body.id, name, description: null })
       .expect(201);
+    return investment.body.id as string;
+  }
+
+  async function createValuation(
+    token: string,
+    investmentId: string,
+    date: string,
+  ) {
     await request(app.getHttpServer())
-      .post(`/api/v1/investments/${investment.body.id}/valuations`)
+      .post(`/api/v1/investments/${investmentId}/valuations`)
       .set(auth(token))
       .send({ valuationDate: date, observedBalanceCents: 10000, notes: null })
       .expect(201);
@@ -91,10 +101,12 @@ describe('Investment valuations pagination rollout', () => {
     userBId = userB.id;
     tokenA = userA.token;
     tokenB = userB.token;
-    await createValuation(tokenA, 'Investimento A 1', '2026-12-10');
-    await createValuation(tokenA, 'Investimento A 2', '2026-12-11');
-    await createValuation(tokenA, 'Investimento A 3', '2026-12-12');
-    await createValuation(tokenB, 'Investimento B', '2026-12-12');
+    investmentAId = await createInvestment(tokenA, 'Investimento A');
+    investmentBId = await createInvestment(tokenB, 'Investimento B');
+    await createValuation(tokenA, investmentAId, '2026-12-10');
+    await createValuation(tokenA, investmentAId, '2026-12-11');
+    await createValuation(tokenA, investmentAId, '2026-12-12');
+    await createValuation(tokenB, investmentBId, '2026-12-12');
   });
 
   afterAll(async () => {
@@ -164,5 +176,33 @@ describe('Investment valuations pagination rollout', () => {
       .get('/api/v1/investments/valuations/active/page?page=0&pageSize=101')
       .set(auth(tokenA))
       .expect(400);
+  });
+
+  it('paginates investment history and rejects cross-user resource access', async () => {
+    const legacy = await request(app.getHttpServer())
+      .get(`/api/v1/investments/${investmentAId}/valuations`)
+      .set(auth(tokenA))
+      .expect(200);
+    expect(legacy.body).toHaveLength(3);
+    const first = await request(app.getHttpServer())
+      .get(
+        `/api/v1/investments/${investmentAId}/valuations/page?page=0&pageSize=2`,
+      )
+      .set(auth(tokenA))
+      .expect(200);
+    const second = await request(app.getHttpServer())
+      .get(
+        `/api/v1/investments/${investmentAId}/valuations/page?page=1&pageSize=2`,
+      )
+      .set(auth(tokenA))
+      .expect(200);
+    expect(first.body).toMatchObject({ page: 0, pageSize: 2, total: 3 });
+    expect(first.body.entries).toHaveLength(2);
+    expect(second.body).toMatchObject({ page: 1, pageSize: 2, total: 3 });
+    expect(second.body.entries).toHaveLength(1);
+    await request(app.getHttpServer())
+      .get(`/api/v1/investments/${investmentAId}/valuations/page`)
+      .set(auth(tokenB))
+      .expect(404);
   });
 });

@@ -221,6 +221,16 @@ export class InvestmentsController {
   ) {
     return this.service.valuations(uid, id);
   }
+  @Get(':id/valuations/page')
+  @ApiOperation({ summary: 'Lista avaliações do investimento com paginação' })
+  @ApiOkResponse({ type: ValuationPageDto })
+  valuationsPage(
+    @CurrentUserId() uid: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: InvestmentValuationsPageQueryDto,
+  ) {
+    return this.service.valuationsPage(uid, id, query);
+  }
   @Post(':id/valuations')
   @ApiCreatedResponse({ type: ValuationResponseDto })
   createValuation(

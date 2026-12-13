@@ -36,6 +36,9 @@ export class InvestmentsService {
   valuations(uid: string, id: string) {
     return this.repository.listValuations(uid, id);
   }
+  valuationsPage(uid: string, id: string, query: PaginationQueryDto) {
+    return this.repository.listValuationsPage(uid, id, query);
+  }
   activeValuations(uid: string) {
     return this.repository.listActiveValuations(uid);
   }

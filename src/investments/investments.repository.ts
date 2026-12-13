@@ -115,6 +115,42 @@ export class InvestmentsRepository {
     });
   }
 
+  listValuationsPage(
+    userId: string,
+    investmentId: string,
+    query: PaginationQueryDto,
+  ) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const owner = await client.query(
+        'SELECT id FROM public.investments WHERE user_id=$1 AND id=$2',
+        [userId, investmentId],
+      );
+      if (!owner.rowCount)
+        throw new NotFoundException('Investimento não encontrado.');
+      const offset = query.page * query.pageSize;
+      const [count, result] = await Promise.all([
+        client.query<{ total: string }>(
+          `SELECT COUNT(*)::text AS total FROM public.investment_valuations
+           WHERE user_id=$1 AND investment_id=$2 AND cancelled_at IS NULL`,
+          [userId, investmentId],
+        ),
+        client.query<ValuationRow>(
+          `SELECT ${valuationColumns} FROM public.investment_valuations
+           WHERE user_id=$1 AND investment_id=$2 AND cancelled_at IS NULL
+           ORDER BY valuation_date DESC,created_at DESC,id ASC
+           LIMIT $3 OFFSET $4`,
+          [userId, investmentId, query.pageSize, offset],
+        ),
+      ]);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapValuation),
+      };
+    });
+  }
+
   listActiveValuations(userId: string) {
     return this.database.withUserTransaction(userId, async (client) => {
       const r = await client.query<ValuationRow>(
