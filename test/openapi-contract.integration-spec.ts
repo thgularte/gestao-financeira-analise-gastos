@@ -54,6 +54,7 @@ describe('OpenAPI contract', () => {
       '/api/v1/auth/me',
       '/api/v1/me/profile',
       '/api/v1/accounts',
+      '/api/v1/accounts/page',
       '/api/v1/categories',
       '/api/v1/income-sources',
       '/api/v1/transactions',
@@ -79,7 +80,9 @@ describe('OpenAPI contract', () => {
     ]) {
       expect(paths).toContain(path);
     }
-    const operationCount = Object.values(contract.body.paths).reduce(
+    const operationCount = Object.values(
+      contract.body.paths as Record<string, Record<string, unknown>>,
+    ).reduce<number>(
       (total, pathItem) =>
         total +
         ['get', 'post', 'put', 'patch', 'delete'].filter(
@@ -87,7 +90,53 @@ describe('OpenAPI contract', () => {
         ).length,
       0,
     );
-    expect(operationCount).toBe(116);
+    expect(operationCount).toBe(117);
+  });
+
+  it('documents the additive account pagination route and bounded query parameters', async () => {
+    const contract = await request(app.getHttpServer())
+      .get('/api/docs-json')
+      .expect(200);
+    const operation = contract.body.paths['/api/v1/accounts/page'].get;
+
+    expect(operation.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'page',
+          in: 'query',
+          schema: expect.objectContaining({ type: 'integer', minimum: 0 }),
+        }),
+        expect.objectContaining({
+          name: 'pageSize',
+          in: 'query',
+          schema: expect.objectContaining({
+            type: 'integer',
+            minimum: 1,
+            maximum: 100,
+          }),
+        }),
+      ]),
+    );
+    expect(
+      operation.responses['200'].content['application/json'].schema,
+    ).toEqual({
+      $ref: '#/components/schemas/AccountPageDto',
+    });
+    expect(contract.body.components.schemas.AccountPageDto.properties).toEqual(
+      expect.objectContaining({
+        page: expect.objectContaining({ type: 'integer', minimum: 0 }),
+        pageSize: expect.objectContaining({
+          type: 'integer',
+          minimum: 1,
+          maximum: 100,
+        }),
+        total: expect.objectContaining({ type: 'integer', minimum: 0 }),
+        entries: expect.objectContaining({
+          type: 'array',
+          items: { $ref: '#/components/schemas/AccountResponseDto' },
+        }),
+      }),
+    );
   });
 
   it('documents an optional idempotency key on every non-auth write operation', async () => {

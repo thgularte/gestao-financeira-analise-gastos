@@ -21,15 +21,17 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
-import { ActiveQueryDto } from '../common/dto/active-query.dto';
 import {
   AccountResponseDto,
   BalanceTransactionResponseDto,
 } from '../common/openapi/phase1-response.dto';
+import { ActiveQueryDto } from '../common/dto/active-query.dto';
 import { ApiCommonErrors } from '../common/openapi/api-common-errors.decorator';
 import { AccountsService } from './accounts.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
+import { AccountPageDto } from './dto/account-page.dto';
+import { AccountsPageQueryDto } from './dto/accounts-page-query.dto';
 
 @ApiTags('accounts')
 @ApiBearerAuth()
@@ -43,6 +45,35 @@ export class AccountsController {
   @ApiOkResponse({ type: BalanceTransactionResponseDto, isArray: true })
   balanceTransactions(@CurrentUserId() userId: string) {
     return this.accounts.listBalanceTransactions(userId);
+  }
+
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista contas com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiQuery({ name: 'active', required: false, enum: ['true', 'false'] })
+  @ApiOkResponse({ type: AccountPageDto })
+  listPage(
+    @CurrentUserId() userId: string,
+    @Query() query: AccountsPageQueryDto,
+  ) {
+    return this.accounts.listPage(userId, query, query.active === 'true');
   }
 
   @Get()

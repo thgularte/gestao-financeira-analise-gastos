@@ -7,6 +7,7 @@ import {
 } from './mappers/account.mapper';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 
 const columns = `id,user_id,name,institution_name,account_type,initial_balance_cents,
   initial_balance_date,is_active,created_at,updated_at,archived_at`;
@@ -24,6 +25,30 @@ export class AccountsRepository {
         [userId, activeOnly],
       );
       return result.rows.map(mapAccount);
+    });
+  }
+
+  listPage(userId: string, query: PaginationQueryDto, activeOnly: boolean) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const count = await client.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM public.accounts WHERE user_id = $1
+         AND ($2::boolean = false OR (is_active = true AND archived_at IS NULL))`,
+        [userId, activeOnly],
+      );
+      const result = await client.query<AccountRow>(
+        `SELECT ${columns} FROM public.accounts WHERE user_id = $1
+         AND ($2::boolean = false OR (is_active = true AND archived_at IS NULL))
+         ORDER BY is_active DESC, created_at ASC, id ASC
+         LIMIT $3 OFFSET $4`,
+        [userId, activeOnly, query.pageSize, offset],
+      );
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapAccount),
+      };
     });
   }
 

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AccountsRepository } from './accounts.repository';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class AccountsService {
@@ -9,6 +10,10 @@ export class AccountsService {
 
   list(userId: string, activeOnly: boolean) {
     return this.repository.list(userId, activeOnly);
+  }
+
+  listPage(userId: string, query: PaginationQueryDto, activeOnly: boolean) {
+    return this.repository.listPage(userId, query, activeOnly);
   }
 
   listBalanceTransactions(userId: string) {

@@ -3,7 +3,7 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "setupFiles": ["<rootDir>/phase1.setup-env.ts"],
-  "testRegex": "(phase(1|2a|2b|3|4a|4b|5a|5b).integration-spec.ts|reserves.integration-spec.ts|investments.integration-spec.ts|dashboard-history.integration-spec.ts|persistence-validation.ts|integration-db-guard.spec.ts|idempotency.integration-spec.ts|auth-rate-limit.integration-spec.ts|openapi-contract.integration-spec.ts)$",
+  "testRegex": "(phase(1|2a|2b|3|4a|4b|5a|5b).integration-spec.ts|reserves.integration-spec.ts|investments.integration-spec.ts|dashboard-history.integration-spec.ts|persistence-validation.ts|integration-db-guard.spec.ts|idempotency.integration-spec.ts|auth-rate-limit.integration-spec.ts|openapi-contract.integration-spec.ts|accounts-pagination.integration-spec.ts)$",
   "transform": { "^.+\\.(t|j)s$": "ts-jest" },
   "moduleNameMapper": { "^src/(.*)$": "<rootDir>/../src/$1" }
 }
