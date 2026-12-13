@@ -17,6 +17,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProperty,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
@@ -32,6 +33,16 @@ import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { AccountPageDto } from './dto/account-page.dto';
 import { AccountsPageQueryDto } from './dto/accounts-page-query.dto';
+import { AccountsBalanceTransactionsPageQueryDto } from './dto/accounts-balance-transactions-page-query.dto';
+
+class BalanceTransactionPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 }) page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 }) total!: number;
+  @ApiProperty({ type: [BalanceTransactionResponseDto] })
+  entries!: BalanceTransactionResponseDto[];
+}
 
 @ApiTags('accounts')
 @ApiBearerAuth()
@@ -39,6 +50,16 @@ import { AccountsPageQueryDto } from './dto/accounts-page-query.dto';
 @Controller({ path: 'accounts', version: '1' })
 export class AccountsController {
   constructor(private readonly accounts: AccountsService) {}
+
+  @Get('balance-transactions/page')
+  @ApiOperation({ summary: 'Lista lançamentos de saldo com paginação aditiva' })
+  @ApiOkResponse({ type: BalanceTransactionPageDto })
+  balanceTransactionsPage(
+    @CurrentUserId() userId: string,
+    @Query() query: AccountsBalanceTransactionsPageQueryDto,
+  ) {
+    return this.accounts.listBalanceTransactionsPage(userId, query);
+  }
 
   @Get('balance-transactions')
   @ApiOperation({ summary: 'Lançamentos do usuário para cálculo de saldos' })

@@ -64,6 +64,37 @@ export class AccountsRepository {
     });
   }
 
+  listBalanceTransactionsPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const [count, result] = await Promise.all([
+        client.query<{ total: string }>(
+          `SELECT COUNT(*)::text AS total FROM public.transactions
+           WHERE user_id=$1 AND cancelled_at IS NULL`,
+          [userId],
+        ),
+        client.query<{
+          transaction_type: string;
+          transaction_date: string;
+          amount_cents: string | number;
+          source_account_id: string | null;
+          destination_account_id: string | null;
+        }>(
+          `SELECT transaction_type,transaction_date,amount_cents,source_account_id,destination_account_id
+           FROM public.transactions WHERE user_id=$1 AND cancelled_at IS NULL
+           ORDER BY transaction_date ASC,created_at ASC,id ASC LIMIT $2 OFFSET $3`,
+          [userId, query.pageSize, offset],
+        ),
+      ]);
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapBalanceTransaction),
+      };
+    });
+  }
+
   create(userId: string, dto: CreateAccountDto) {
     return this.database.withUserTransaction(userId, async (client) => {
       const result = await client.query<AccountRow>(

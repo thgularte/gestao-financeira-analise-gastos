@@ -20,6 +20,10 @@ export class AccountsService {
     return this.repository.listBalanceTransactions(userId);
   }
 
+  listBalanceTransactionsPage(userId: string, query: PaginationQueryDto) {
+    return this.repository.listBalanceTransactionsPage(userId, query);
+  }
+
   create(userId: string, dto: CreateAccountDto) {
     return this.repository.create(userId, dto);
   }
