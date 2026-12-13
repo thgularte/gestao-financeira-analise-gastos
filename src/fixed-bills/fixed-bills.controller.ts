@@ -18,6 +18,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiProperty,
   ApiPropertyOptional,
   ApiTags,
@@ -33,6 +34,7 @@ import {
   PayFixedBillDto,
 } from './dto/fixed-bill.dto';
 import { FixedBillsService } from './fixed-bills.service';
+import { FixedBillsPageQueryDto } from './dto/fixed-bills-page-query.dto';
 
 class FixedBillResponseDto {
   @ApiProperty({
@@ -87,6 +89,16 @@ class FixedBillResponseDto {
     example: null,
   })
   archivedAt!: string | null;
+}
+class FixedBillPageDto {
+  @ApiProperty({ type: 'integer', minimum: 0, example: 0 })
+  page!: number;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100, example: 25 })
+  pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 0, example: 42 })
+  total!: number;
+  @ApiProperty({ type: [FixedBillResponseDto] })
+  entries!: FixedBillResponseDto[];
 }
 class OccurrenceResponseDto {
   @ApiProperty({
@@ -169,6 +181,33 @@ export class FixedBillsController {
   @ApiOkResponse({ type: [FixedBillResponseDto] })
   list(@CurrentUserId() uid: string) {
     return this.service.listAll(uid);
+  }
+  @Get('page')
+  @ApiOperation({
+    summary: 'Lista contas fixas com paginação sem alterar a rota legada',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: 'integer',
+    minimum: 0,
+    maximum: Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    default: 0,
+  })
+  @ApiQuery({
+    name: 'pageSize',
+    required: false,
+    type: 'integer',
+    minimum: 1,
+    maximum: 100,
+    default: 25,
+  })
+  @ApiOkResponse({ type: FixedBillPageDto })
+  listPage(
+    @CurrentUserId() uid: string,
+    @Query() query: FixedBillsPageQueryDto,
+  ) {
+    return this.service.listPage(uid, query);
   }
   @Post()
   @ApiOperation({ summary: 'Cria configuração de conta fixa' })

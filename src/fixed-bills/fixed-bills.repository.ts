@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../common/database/database.service';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import {
   CreateFixedBillDto,
   FixedBillUpdateDto,
@@ -28,6 +29,26 @@ export class FixedBillsRepository {
       return result.rows.map(mapFixedBill);
     });
   }
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.database.withUserTransaction(userId, async (client) => {
+      const offset = query.page * query.pageSize;
+      const count = await client.query<{ total: string }>(
+        'SELECT COUNT(*)::text AS total FROM public.fixed_bills WHERE user_id=$1',
+        [userId],
+      );
+      const result = await client.query<FixedBillRow>(
+        `SELECT ${billColumns} FROM public.fixed_bills WHERE user_id=$1
+         ORDER BY starts_on DESC,created_at DESC,id ASC LIMIT $2 OFFSET $3`,
+        [userId, query.pageSize, offset],
+      );
+      return {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: Number(count.rows[0].total),
+        entries: result.rows.map(mapFixedBill),
+      };
+    });
+  }
   async create(userId: string, input: CreateFixedBillDto) {
     return this.database.withUserTransaction(userId, async (client) => {
       const category = await client.query(
@@ -49,7 +70,13 @@ export class FixedBillsRepository {
           input.endsOn ?? null,
         ],
       );
-      return mapFixedBill(result.rows[0]);
+      const created = mapFixedBill(result.rows[0]);
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'FIXED_BILL_CONFIG', $2, 'CREATE', '{}'::jsonb, $3::jsonb, $4)`,
+        [userId, created.id, JSON.stringify(created), null],
+      );
+      return created;
     });
   }
   async update(

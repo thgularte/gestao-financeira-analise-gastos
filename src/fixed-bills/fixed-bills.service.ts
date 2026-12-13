@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { FixedBillsRepository } from './fixed-bills.repository';
+import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import {
   CreateFixedBillDto,
   FixedBillUpdateDto,
@@ -11,6 +12,9 @@ export class FixedBillsService {
   constructor(private readonly repository: FixedBillsRepository) {}
   listAll(userId: string) {
     return this.repository.listAll(userId);
+  }
+  listPage(userId: string, query: PaginationQueryDto) {
+    return this.repository.listPage(userId, query);
   }
   create(userId: string, input: CreateFixedBillDto) {
     this.validateEnd(input);
