@@ -3,6 +3,7 @@ import { INestApplication, VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { createHash } from 'node:crypto';
+import { Client } from 'pg';
 import { AppModule } from '../src/app.module';
 import { DatabaseService } from '../src/common/database/database.service';
 import { setupOpenApi } from '../src/openapi';
@@ -250,6 +251,80 @@ describe('SPEC-03 idempotency integration', () => {
       [retry.body.id],
     );
     expect(count.rows[0].count).toBe('1');
+  });
+
+  it('waits on the per-user PostgreSQL lock across independent sessions', async () => {
+    const holder = new Client({
+      host: process.env.DATABASE_HOST,
+      port: Number(process.env.DATABASE_PORT),
+      database: process.env.DATABASE_NAME,
+      user: process.env.DATABASE_USER,
+      password: process.env.DATABASE_PASSWORD,
+      ssl: process.env.DATABASE_SSL === 'true',
+    });
+    const observer = new Client({
+      host: process.env.DATABASE_HOST,
+      port: Number(process.env.DATABASE_PORT),
+      database: process.env.DATABASE_NAME,
+      user: process.env.DATABASE_USER,
+      password: process.env.DATABASE_PASSWORD,
+      ssl: process.env.DATABASE_SSL === 'true',
+    });
+    await holder.connect();
+    await observer.connect();
+    try {
+      const identity = await holder.query<{
+        db: string;
+        addr: string;
+        pid: number;
+      }>(
+        'SELECT current_database() db, inet_server_addr()::text addr, pg_backend_pid() pid',
+      );
+      expect(identity.rows[0].db).toBe('db_finance_app_teste');
+      expect(['::1/128', '127.0.0.1/32']).toContain(identity.rows[0].addr);
+      const holderPid = identity.rows[0].pid;
+      await holder.query('BEGIN');
+      await holder.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 98123))',
+        [userA],
+      );
+
+      const key = '928dded0-585d-4a89-83a8-1e47796859fa';
+      const pendingRequest = request(app.getHttpServer())
+        .post('/api/v1/transactions/expenses')
+        .set(auth(tokenA))
+        .set('Idempotency-Key', key)
+        .send(expense(accountA, categoryA, 'Cross-session lock expense'));
+      const pendingResponse = pendingRequest.then((value) => value);
+      let waitingPid: number | undefined;
+      for (
+        let attempt = 0;
+        attempt < 40 && waitingPid === undefined;
+        attempt++
+      ) {
+        const waiting = await observer.query<{ pid: number }>(
+          `SELECT pid FROM pg_stat_activity
+           WHERE datname = current_database() AND pid <> $1
+             AND wait_event_type = 'Lock'
+             AND query LIKE '%pg_advisory_xact_lock%'
+           LIMIT 1`,
+          [holderPid],
+        );
+        waitingPid = waiting.rows[0]?.pid;
+        if (waitingPid === undefined)
+          await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(waitingPid).toBeDefined();
+      expect(waitingPid).not.toBe(holderPid);
+      await holder.query('COMMIT');
+      const result = await pendingResponse;
+      expect(result.status).toBe(201);
+      expect(result.body.description).toBe('Cross-session lock expense');
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
+      await observer.end();
+    }
   });
 
   it('exposes authenticated result recovery without crossing user boundaries', async () => {
