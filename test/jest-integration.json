@@ -1,10 +1,14 @@
 {
   "moduleFileExtensions": ["js", "json", "ts"],
-  "rootDir": ".",
-  "globalSetup": "<rootDir>/integration-global-setup.ts",
+  "rootDir": "..",
+  "globalSetup": "<rootDir>/test/integration-global-setup.ts",
+  "collectCoverageFrom": ["src/**/*.{ts,js}", "!src/**/*.spec.ts"],
+  "coverageThreshold": {
+    "global": { "statements": 80, "lines": 80 }
+  },
   "testEnvironment": "node",
-  "setupFiles": ["<rootDir>/phase1.setup-env.ts"],
+  "setupFiles": ["<rootDir>/test/phase1.setup-env.ts"],
 "testRegex": "(phase(1|2a|2b|3|4a|4b|5a|5b).integration-spec.ts|reserves.integration-spec.ts|investments.integration-spec.ts|dashboard-history.integration-spec.ts|persistence-validation.ts|integration-db-guard.spec.ts|idempotency.integration-spec.ts|auth-rate-limit.integration-spec.ts|openapi-contract.integration-spec.ts|accounts-pagination.integration-spec.ts|categories-pagination.integration-spec.ts|income-sources-pagination.integration-spec.ts|cards-pagination.integration-spec.ts|budgets-pagination.integration-spec.ts|fixed-bills-pagination.integration-spec.ts|recurring-incomes-pagination.integration-spec.ts|reserves-pagination.integration-spec.ts|loans-pagination.integration-spec.ts|debts-pagination.integration-spec.ts|investments-pagination.integration-spec.ts|transactions-pagination.integration-spec.ts|cancelled-purchases-pagination.integration-spec.ts|reserve-movements-pagination.integration-spec.ts|investment-valuations-pagination.integration-spec.ts|fixed-bill-occurrences-pagination.integration-spec.ts|recurring-income-occurrences-pagination.integration-spec.ts|investment-movements-pagination.integration-spec.ts|card-statements-pagination.integration-spec.ts|balance-transactions-pagination.integration-spec.ts)$",
   "transform": { "^.+\\.(t|j)s$": "ts-jest" },
-  "moduleNameMapper": { "^src/(.*)$": "<rootDir>/../src/$1" }
+  "moduleNameMapper": { "^src/(.*)$": "<rootDir>/src/$1" }
 }
