@@ -1,10 +1,11 @@
 import 'reflect-metadata';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { VersioningType } from '@nestjs/common';
-import { AppModule } from '../src/app.module';
-import { setupOpenApi } from '../src/openapi';
+
+const requireFromScript = createRequire(__filename);
 
 async function exportOpenApi() {
   // Schema generation only initializes the Nest application and never queries the database.
@@ -15,6 +16,12 @@ async function exportOpenApi() {
   process.env.DATABASE_PASSWORD ??= '';
   process.env.JWT_SECRET ??= 'local-openapi-schema-generation-secret-only';
 
+  const { AppModule } = requireFromScript(
+    '../src/app.module',
+  ) as typeof import('../src/app.module');
+  const { setupOpenApi } = requireFromScript(
+    '../src/openapi',
+  ) as typeof import('../src/openapi');
   const outputPath = resolve(process.argv[2] ?? 'docs/openapi.json');
   const app = await NestFactory.create(AppModule, { logger: false });
   app.setGlobalPrefix('api');
@@ -25,4 +32,9 @@ async function exportOpenApi() {
   await app.close();
 }
 
-void exportOpenApi();
+void exportOpenApi().catch((error: unknown) => {
+  const detail =
+    error instanceof Error ? (error.stack ?? error.message) : String(error);
+  process.stderr.write(`${detail}\n`);
+  process.exitCode = 1;
+});
