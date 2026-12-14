@@ -26,12 +26,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint, typecheck, unit tests, and build
+      - name: Lint, typecheck, unit coverage, migration guard, and build
         run: |
           npm run lint
           npm run typecheck
           npm run test:migration-target
-          npm test -- --runInBand
+          npm run test:cov -- --runInBand
           npm run build
 
       - name: Upload backend artifact
@@ -39,6 +39,14 @@ jobs:
         with:
           name: backend-${{ github.sha }}
           path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload backend unit coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-unit-coverage-${{ github.sha }}
+          path: coverage/
           if-no-files-found: error
           retention-days: 7
 
