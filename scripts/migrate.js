@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { Client } = require('pg');
+const { isAuthorizedMigrationTarget } = require('./migration-target.cjs');
 
 const TEST_DATABASE = 'db_finance_app_teste';
 const ROOT = path.resolve(__dirname, '..');
@@ -223,8 +224,8 @@ async function main() {
     );
     const current = target.rows[0];
     const address = current.address?.split('/')[0].replace(/^::ffff:/, '');
-    if (current.database !== TEST_DATABASE || !['127.0.0.1', '::1'].includes(address)) {
-      throw new Error(`Refusing migration command outside local ${TEST_DATABASE}; effective target was ${current.database} at ${address}:${current.port}.`);
+    if (!isAuthorizedMigrationTarget(current.database, address)) {
+      throw new Error(`Refusing migration command outside local ${TEST_DATABASE} or the explicitly opted-in private GitHub Actions PostgreSQL service; effective target was ${current.database} at ${address}:${current.port}.`);
     }
     if (current.server_version !== baseline.serverVersion) {
       throw new Error(`PostgreSQL version differs from the schema baseline: ${current.server_version}.`);

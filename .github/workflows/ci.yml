@@ -30,6 +30,7 @@ jobs:
         run: |
           npm run lint
           npm run typecheck
+          npm run test:migration-target
           npm test -- --runInBand
           npm run build
 
@@ -40,3 +41,122 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18.3-alpine
+        env:
+          POSTGRES_DB: db_finance_app_teste
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d db_finance_app_teste"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_HOST: localhost
+      DATABASE_PORT: 5432
+      DATABASE_NAME: db_finance_app_teste
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_SSL: 'false'
+      FINANCE_APP_CI_POSTGRES_SERVICE: postgres
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Discover isolated PostgreSQL service and prepare matching pg_dump
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id="$(docker ps --filter 'ancestor=postgres:18.3-alpine' --format '{{.ID}}' | head -n 1)"
+          test -n "$container_id"
+          echo "CI_POSTGRES_CONTAINER_ID=$container_id" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/pg_dump-service" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          exec docker exec --env "PGPASSWORD=${PGPASSWORD:-}" "$CI_POSTGRES_CONTAINER_ID" pg_dump "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/pg_dump-service"
+          echo "PG_DUMP_PATH=$RUNNER_TEMP/pg_dump-service" >> "$GITHUB_ENV"
+
+      - name: Preflight the effective database before any writes
+        run: |
+          node <<'NODE'
+          const { Client } = require('pg');
+          const expected = {
+            host: 'localhost',
+            database: 'db_finance_app_teste',
+            service: 'postgres',
+          };
+          if (process.env.DATABASE_HOST !== expected.host ||
+              process.env.DATABASE_NAME !== expected.database ||
+              process.env.FINANCE_APP_CI_POSTGRES_SERVICE !== expected.service ||
+              process.env.GITHUB_ACTIONS !== 'true' || !process.env.GITHUB_RUN_ID) {
+            throw new Error('Refusing integration setup: CI PostgreSQL target is not the isolated test service.');
+          }
+          (async () => {
+            const client = new Client({
+              host: process.env.DATABASE_HOST,
+              port: Number(process.env.DATABASE_PORT),
+              database: process.env.DATABASE_NAME,
+              user: process.env.DATABASE_USER,
+              password: process.env.DATABASE_PASSWORD,
+              ssl: false,
+              connectionTimeoutMillis: 5000,
+            });
+            try {
+              await client.connect();
+              const result = await client.query("select current_database() as database, inet_server_addr()::text as address, current_setting('server_version') as version");
+              const target = result.rows[0];
+              const address = String(target.address ?? '').split('/')[0];
+              const octets = address.split('.').map(Number);
+              const privateAddress = octets.length === 4 &&
+                (octets[0] === 10 ||
+                 (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+                 (octets[0] === 192 && octets[1] === 168));
+              if (target.database !== expected.database || !privateAddress || target.version !== '18.3') {
+                throw new Error('Refusing integration setup: connected database is not the expected private PostgreSQL test service.');
+              }
+              console.log(JSON.stringify({ host: expected.host, database: target.database, server_address: address, postgres_version: target.version }));
+            } finally {
+              await client.end();
+            }
+          })().catch((error) => {
+            console.error(error instanceof Error ? error.message : 'PostgreSQL preflight failed.');
+            process.exitCode = 1;
+          });
+          NODE
+
+      - name: Validate the versioned baseline against a fresh service database
+        run: |
+          status="$(npm run migrations:status --silent)"
+          printf '%s\n' "$status" | node -e "let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',chunk=>input+=chunk);process.stdin.on('end',()=>{const s=JSON.parse(input);if(s.database!=='db_finance_app_teste'||s.ledger!=='missing'||s.baselineVersion!=='0020'||s.bootstrapRequired!==true)process.exit(1);console.log('Fresh CI database and versioned baseline manifest verified.');});"
+
+      - name: Restore verified structural baseline and bootstrap migration ledger
+        run: |
+          docker exec -i --env PGPASSWORD=postgres "$CI_POSTGRES_CONTAINER_ID" \
+            psql -v ON_ERROR_STOP=1 -U postgres -d db_finance_app_teste \
+            < database/baselines/db_finance_app_teste.schema.sql
+          npm run migrations:baseline
+
+      - name: Apply pending migrations and run PostgreSQL integration suite
+        run: |
+          npm run migrations:up
+          npm run test:integration
