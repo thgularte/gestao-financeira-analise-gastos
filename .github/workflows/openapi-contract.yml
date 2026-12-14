@@ -18,10 +18,23 @@ jobs:
         with:
           path: gestao-financeira-analise-gastos
 
+      - name: Require read access to the private frontend repository
+        shell: bash
+        env:
+          FINANCE_APP_READ_TOKEN: ${{ secrets.FINANCE_APP_READ_TOKEN }}
+        run: |
+          if [[ -z "$FINANCE_APP_READ_TOKEN" ]]; then
+            echo "::error::Configure FINANCE_APP_READ_TOKEN with read access to thgularte/finance-app."
+            exit 1
+          fi
+
       - name: Checkout frontend contract baseline
         uses: actions/checkout@v4
         with:
           repository: thgularte/finance-app
+          ref: origin/nova-estrutura-backend
+          token: ${{ secrets.FINANCE_APP_READ_TOKEN }}
+          persist-credentials: false
           path: finance-app
 
       - name: Set up Node.js
