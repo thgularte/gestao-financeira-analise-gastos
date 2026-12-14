@@ -1,10 +1,4 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -38,9 +32,6 @@ export class FinancialMonthsController {
     @CurrentUserId() userId: string,
     @Body() dto: FinancialMonthBodyDto,
   ) {
-    return this.financialMonths.bootstrapThrough(
-      userId,
-      dto.month,
-    );
+    return this.financialMonths.bootstrapThrough(userId, dto.month);
   }
 }

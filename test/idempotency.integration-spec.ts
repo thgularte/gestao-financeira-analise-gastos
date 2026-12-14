@@ -406,12 +406,15 @@ describe('SPEC-03 idempotency integration', () => {
         schema: { type: 'string', format: 'uuid' },
       }),
     );
-    for (const [path, pathItem] of Object.entries(openApi.body.paths)) {
+    const paths = openApi.body.paths as Record<string, unknown>;
+    for (const [path, pathItem] of Object.entries(paths)) {
       if (path.startsWith('/api/v1/auth/')) continue;
+      if (!pathItem || typeof pathItem !== 'object') continue;
       for (const method of ['post', 'put', 'patch', 'delete']) {
-        const operation = pathItem[method];
-        if (!operation) continue;
-        expect(operation.parameters).toContainEqual(
+        const operation = (pathItem as Record<string, unknown>)[method];
+        if (!operation || typeof operation !== 'object') continue;
+        const parameters = (operation as { parameters?: unknown }).parameters;
+        expect(parameters).toContainEqual(
           expect.objectContaining({
             name: 'Idempotency-Key',
             in: 'header',

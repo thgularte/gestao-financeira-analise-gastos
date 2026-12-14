@@ -5,7 +5,9 @@ import { setupOpenApi } from './openapi';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  const configuredCorsOrigins = (process.env.CORS_ORIGINS ?? process.env.CORS_ORIGIN)
+  const configuredCorsOrigins = (
+    process.env.CORS_ORIGINS ?? process.env.CORS_ORIGIN
+  )
     ?.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
