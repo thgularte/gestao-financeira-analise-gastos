@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { VersioningType } from '@nestjs/common';
 
 const requireFromScript = createRequire(__filename);
+let stage = 'loading modules';
 
 async function exportOpenApi() {
   // Schema generation only initializes the Nest application and never queries the database.
@@ -23,18 +24,31 @@ async function exportOpenApi() {
     '../src/openapi',
   ) as typeof import('../src/openapi');
   const outputPath = resolve(process.argv[2] ?? 'docs/openapi.json');
-  const app = await NestFactory.create(AppModule, { logger: false });
-  app.setGlobalPrefix('api');
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
-  const document = setupOpenApi(app);
-  mkdirSync(dirname(outputPath), { recursive: true });
-  writeFileSync(outputPath, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
-  await app.close();
+  stage = 'initializing NestJS';
+  const app = await NestFactory.create(AppModule, {
+    logger: false,
+    abortOnError: false,
+  });
+  try {
+    stage = 'generating schema';
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+    const document = setupOpenApi(app);
+    stage = 'writing schema';
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
+    stage = 'closing application';
+  } finally {
+    await app.close();
+  }
 }
 
 void exportOpenApi().catch((error: unknown) => {
-  const detail =
-    error instanceof Error ? (error.stack ?? error.message) : String(error);
-  process.stderr.write(`${detail}\n`);
+  const detail = error instanceof Error ? error.message.split(/\r?\n/)[0] : 'Unknown error';
+  const sensitive = Object.entries(process.env)
+    .filter(([key, value]) => value && /password|secret|token|authorization|private_key|database_url/i.test(key))
+    .map(([, value]) => value!);
+  const safe = sensitive.reduce((text, value) => text.replaceAll(value, '[redacted]'), detail);
+  process.stderr.write(`OpenAPI export failed while ${stage}: ${safe}\n`);
   process.exitCode = 1;
 });

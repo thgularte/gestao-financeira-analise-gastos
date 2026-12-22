@@ -78,6 +78,8 @@ jobs:
     steps:
       - name: Checkout backend
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -159,15 +161,26 @@ jobs:
 
       - name: Restore verified structural baseline and bootstrap migration ledger
         run: |
-          docker exec -i --env PGPASSWORD=postgres "$CI_POSTGRES_CONTAINER_ID" \
-            psql -v ON_ERROR_STOP=1 -U postgres -d db_finance_app_teste \
-            < database/baselines/db_finance_app_teste.schema.sql
+          # A fresh PostgreSQL cluster already owns an empty public schema.
+          set -o pipefail
+          {
+            cat database/baselines/ci-user-context.sql
+            sed 's/^CREATE SCHEMA public;$/CREATE SCHEMA IF NOT EXISTS public;/' database/baselines/db_finance_app_teste.schema.sql
+          } |
+            docker exec -i --env PGPASSWORD=postgres "$CI_POSTGRES_CONTAINER_ID" \
+              psql -X --single-transaction -f - -v ON_ERROR_STOP=1 -U postgres -d db_finance_app_teste
           npm run migrations:baseline
 
       - name: Apply pending migrations and run PostgreSQL integration suite
         run: |
           npm run migrations:up
-          npm run test:integration -- --coverage --coverageDirectory=coverage/integration
+          # The fixture guards require PostgreSQL on loopback port 5432.
+          # Share only the disposable service's network namespace.
+          docker run --rm --network "container:$CI_POSTGRES_CONTAINER_ID" \
+            --user "$(id -u):$(id -g)" --workdir /app --volume "$GITHUB_WORKSPACE:/app" \
+            --env HOME=/tmp --env DATABASE_HOST=127.0.0.1 --env DATABASE_PORT=5432 \
+            --env DATABASE_NAME --env DATABASE_USER --env DATABASE_PASSWORD --env DATABASE_SSL \
+            node:22.13.0-bookworm npm run test:integration -- --coverage --coverageDirectory=coverage/integration
 
       - name: Upload PostgreSQL integration coverage
         uses: actions/upload-artifact@v4

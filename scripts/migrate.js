@@ -10,7 +10,7 @@ const { isAuthorizedMigrationTarget } = require('./migration-target.cjs');
 const TEST_DATABASE = 'db_finance_app_teste';
 const ROOT = path.resolve(__dirname, '..');
 const MIGRATIONS_DIR = path.join(ROOT, 'database', 'migrations');
-const BASELINE_PATH = path.join(ROOT, 'database', 'baselines', 'migration-baseline.json');
+const BASELINE_PATH = path.join('database', 'baselines', 'migration-baseline.json');
 const LEDGER_MIGRATION_VERSION = '0021';
 const LEDGER_LOCK_KEY = 'finance-app:schema-migrations';
 
@@ -18,26 +18,33 @@ function sha256(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
+// Only CRLF/LF may vary. Latin-1 preserves all other bytes, even invalid UTF-8.
+function sqlBytes(value, eol = '\n') {
+  return Buffer.from(value.toString('latin1').replace(/\r?\n/g, eol), 'latin1');
+}
+
 function normalizeSchemaDump(value) {
-  return Buffer.from(value.toString('utf8').replace(/^\\(?:un)?restrict .*\r?\n/gm, ''));
+  const dump = sqlBytes(value, '\r\n').toString('latin1');
+  return Buffer.from(dump.replace(/^\\(?:un)?restrict [A-Za-z0-9]+\r\n/gm, ''), 'latin1');
 }
 
-function readMigration(file) {
-  const filename = path.join(MIGRATIONS_DIR, file);
-  return { file, sql: fs.readFileSync(filename), checksum: sha256(fs.readFileSync(filename)) };
+function readMigration(file, directory = MIGRATIONS_DIR) {
+  const sql = sqlBytes(fs.readFileSync(path.join(directory, file)));
+  return { file, sql, checksum: sha256(sql) };
 }
 
-function readBaseline() {
-  const baseline = JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8'));
+function readBaseline(root = ROOT) {
+  const baseline = JSON.parse(fs.readFileSync(path.join(root, BASELINE_PATH), 'utf8'));
   if (baseline.database !== TEST_DATABASE) {
     throw new Error(`Baseline must target ${TEST_DATABASE}.`);
   }
-  const schemaPath = path.join(ROOT, baseline.schemaFile);
+  const schemaPath = path.join(root, baseline.schemaFile);
   const schemaDump = fs.readFileSync(schemaPath);
-  if (sha256(schemaDump) !== baseline.schemaSha256 || sha256(normalizeSchemaDump(schemaDump)) !== baseline.schemaFingerprint) {
+  if (sha256(sqlBytes(schemaDump, '\r\n')) !== baseline.schemaSha256 || sha256(normalizeSchemaDump(schemaDump)) !== baseline.schemaFingerprint) {
     throw new Error('The versioned schema snapshot does not match its SHA-256 manifest.');
   }
-  const historicalFiles = fs.readdirSync(MIGRATIONS_DIR)
+  const directory = path.join(root, 'database', 'migrations');
+  const historicalFiles = fs.readdirSync(directory)
     .filter((file) => /^\d{4}_.+\.sql$/.test(file) && file.slice(0, 4) <= baseline.baselineVersion)
     .sort();
   if (historicalFiles.length !== baseline.migrationFiles.length) {
@@ -45,7 +52,12 @@ function readBaseline() {
   }
   for (let index = 0; index < historicalFiles.length; index += 1) {
     const expected = baseline.migrationFiles[index];
-    if (historicalFiles[index] !== expected.name || sha256(fs.readFileSync(path.join(MIGRATIONS_DIR, expected.name))) !== expected.sha256) {
+    const file = historicalFiles[index];
+    const version = file.slice(0, 4);
+    // The original snapshot and 0001–0003 were recorded with Windows endings.
+    const eol = version <= '0003' ? '\r\n' : '\n';
+    const checksum = sha256(sqlBytes(fs.readFileSync(path.join(directory, file)), eol));
+    if (file !== expected.name || version !== expected.version || checksum !== expected.sha256) {
       throw new Error(`Historical migration source differs from the baseline manifest: ${expected.name}`);
     }
   }
@@ -141,42 +153,36 @@ async function readLedger(client) {
   return { ledgerExists: true, rows: result.rows };
 }
 
-function assertLedgerMatchesBaseline(ledger, baseline) {
+function validatedPending(ledger, baseline, directory = MIGRATIONS_DIR) {
   const markers = ledger.rows.filter((row) => row.version === 'BASELINE');
   if (markers.length !== 1 || markers[0].baseline_version !== baseline.baselineVersion || markers[0].checksum.trim() !== baseline.schemaSha256) {
     throw new Error('The database baseline marker does not match the versioned baseline manifest.');
   }
-  const ledgerVersion = ledger.rows.find((row) => row.version === LEDGER_MIGRATION_VERSION);
-  const localLedgerMigration = readMigration(`${LEDGER_MIGRATION_VERSION}_create_schema_migrations.sql`);
-  if (!ledgerVersion || ledgerVersion.name !== localLedgerMigration.file || ledgerVersion.checksum.trim() !== localLedgerMigration.checksum) {
-    throw new Error('The ledger bootstrap migration is missing or its checksum differs from the database record.');
-  }
+  const files = fs.readdirSync(directory)
+    .filter((file) => /^\d{4}_.+\.sql$/.test(file) && file.slice(0, 4) > baseline.baselineVersion)
+    .sort();
+  const migrations = files.map((file) => readMigration(file, directory));
+  const byVersion = new Map(migrations.map((migration) => [migration.file.slice(0, 4), migration]));
+  if (byVersion.size !== files.length) throw new Error('Duplicate migration version.');
+  const recorded = new Set(ledger.rows.map((row) => row.version));
+  if (!recorded.has(LEDGER_MIGRATION_VERSION)) throw new Error('Missing ledger bootstrap migration.');
   for (const row of ledger.rows) {
-    if (row.version !== 'BASELINE' && row.version < LEDGER_MIGRATION_VERSION) {
-      throw new Error(`Unexpected historical application record ${row.version}; the baseline does not claim individual history.`);
+    if (row.version === 'BASELINE') continue;
+    const migration = byVersion.get(row.version);
+    if (!migration || migration.file !== row.name) throw new Error('Ledger migration missing or renamed: ' + row.version);
+    const checksum = row.checksum.trim();
+    const legacyLedger = row.version === LEDGER_MIGRATION_VERSION && checksum === sha256(sqlBytes(migration.sql, '\r\n'));
+    if (checksum !== migration.checksum && !legacyLedger) {
+      throw new Error('Applied migration differs from the ledger checksum: ' + row.name);
     }
   }
+  return migrations.filter(({ file }) => !recorded.has(file.slice(0, 4)));
 }
 
 async function applyPending(client, baseline, ledger) {
-  assertLedgerMatchesBaseline(ledger, baseline);
-  const files = fs.readdirSync(MIGRATIONS_DIR)
-    .filter((file) => /^\d{4}_.+\.sql$/.test(file) && file.slice(0, 4) > baseline.baselineVersion)
-    .sort();
-  const applied = new Map(ledger.rows.filter((row) => row.version !== 'BASELINE').map((row) => [row.version, row]));
-  const knownVersions = new Set(files.map((file) => file.slice(0, 4)));
-  for (const row of applied.values()) {
-    if (!knownVersions.has(row.version)) throw new Error(`Ledger contains a migration without a local SQL file: ${row.version}`);
-  }
-  for (const file of files) {
-    const migration = readMigration(file);
-    const previous = applied.get(file.slice(0, 4));
-    if (previous) {
-      if (previous.name !== file || previous.checksum.trim() !== migration.checksum) {
-        throw new Error(`Applied migration differs from the ledger checksum: ${file}`);
-      }
-      continue;
-    }
+  const pending = validatedPending(ledger, baseline);
+  for (const migration of pending) {
+    const { file } = migration;
     await begin(client);
     try {
       await client.query(migration.sql.toString('utf8'));
@@ -191,7 +197,7 @@ async function applyPending(client, baseline, ledger) {
       throw error;
     }
   }
-  if (files.every((file) => applied.has(file.slice(0, 4)))) {
+  if (!pending.length) {
     process.stdout.write('Nenhuma migration pendente.\n');
   }
 }
@@ -201,11 +207,7 @@ async function status(client, baseline, ledger) {
     process.stdout.write(JSON.stringify({ database: TEST_DATABASE, ledger: 'missing', baselineVersion: baseline.baselineVersion, bootstrapRequired: true }) + '\n');
     return;
   }
-  assertLedgerMatchesBaseline(ledger, baseline);
-  const recorded = new Set(ledger.rows.map((row) => row.version));
-  const pending = fs.readdirSync(MIGRATIONS_DIR)
-    .filter((file) => /^\d{4}_.+\.sql$/.test(file) && file.slice(0, 4) > baseline.baselineVersion && !recorded.has(file.slice(0, 4)))
-    .sort();
+  const pending = validatedPending(ledger, baseline).map(({ file }) => file);
   process.stdout.write(JSON.stringify({ database: TEST_DATABASE, baselineVersion: baseline.baselineVersion, appliedAfterBaseline: ledger.rows.filter((row) => row.version !== 'BASELINE').map((row) => row.version), pending }) + '\n');
 }
 
@@ -245,7 +247,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-  process.exitCode = 1;
-});
+module.exports = { readBaseline, normalizeSchemaDump, validatedPending };
+
+if (require.main === module) {
+  main().catch((error) => {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  });
+}

@@ -17,8 +17,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: gestao-financeira-analise-gastos
+          persist-credentials: false
 
-      - name: Require read access to the private frontend repository
+      - name: Verify private repository access and resolve the frontend revision
+        id: frontend
         shell: bash
         env:
           FINANCE_APP_READ_TOKEN: ${{ secrets.FINANCE_APP_READ_TOKEN }}
@@ -27,20 +29,47 @@ jobs:
             echo "::error::Configure FINANCE_APP_READ_TOKEN with read access to thgularte/finance-app."
             exit 1
           fi
+          node <<'NODE'
+          const fs = require('node:fs');
+          const repo = 'https://api.github.com/repos/thgularte/finance-app';
+          async function check(path, failure) {
+            const response = await fetch(repo + path, {
+              headers: { Authorization: 'Bearer ' + process.env.FINANCE_APP_READ_TOKEN },
+              redirect: 'error',
+            });
+            if (!response.ok) throw new Error(failure + ' (HTTP ' + response.status + ')');
+            return response.json();
+          }
+          (async () => {
+            await check('', 'Cannot read private repository metadata with FINANCE_APP_READ_TOKEN');
+            await check('/commits?per_page=1', 'Cannot read frontend contents');
+            const ref = await check('/git/ref/heads/origin/nova-estrutura-backend', 'Cannot resolve frontend branch origin/nova-estrutura-backend');
+            if (!/^[a-f0-9]{40}$/.test(ref.object.sha)) throw new Error('Invalid frontend revision');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'sha=' + ref.object.sha + '\n');
+          })().catch(error => {
+            console.error('::error::' + error.message);
+            process.exitCode = 1;
+          });
+          NODE
 
       - name: Checkout frontend contract baseline
         uses: actions/checkout@v4
         with:
           repository: thgularte/finance-app
-          ref: origin/nova-estrutura-backend
+          ref: ${{ steps.frontend.outputs.sha }}
           token: ${{ secrets.FINANCE_APP_READ_TOKEN }}
-          persist-credentials: false
           path: finance-app
+          persist-credentials: false
+
+      - name: Record contract revisions
+        run: |
+          echo "frontend=$(git -C finance-app rev-parse HEAD)"
+          echo "backend=$(git -C gestao-financeira-analise-gastos rev-parse HEAD)"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.13.0
           cache: npm
           cache-dependency-path: |
             finance-app/package-lock.json
@@ -54,10 +83,25 @@ jobs:
         run: npm ci
         working-directory: gestao-financeira-analise-gastos
 
-      - name: Generate types and reject breaking contract changes
-        run: npm run api:check-contract
+      - name: Export NestJS OpenAPI
+        working-directory: gestao-financeira-analise-gastos
+        run: npm run openapi:export -- ../finance-app/node_modules/.cache/openapi/current.json
+
+      - name: Generate frontend types and paths
         working-directory: finance-app
+        run: |
+          npm exec --offline -- openapi-ts
+          node scripts/generate-openapi-path-types.cjs
+
+      - name: Test comparator and reject breaking changes
+        working-directory: finance-app
+        run: |
+          npm run api:test-contract-check
+          node scripts/check-openapi-contract.cjs
 
       - name: Ensure generated types and baseline are committed
-        run: git diff --exit-code -- docs/openapi-baseline.json src/infrastructure/api/generated
         working-directory: finance-app
+        run: |
+          paths=(docs/openapi-baseline.json src/infrastructure/api/generated src/infrastructure/api/openapi-path-types.ts)
+          git diff --exit-code -- "${paths[@]}"
+          test -z "$(git status --porcelain --untracked-files=all -- "${paths[@]}")"
