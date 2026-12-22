@@ -25,7 +25,12 @@ async function bootstrap() {
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
 
   setupOpenApi(app);
-  await app.listen(Number(process.env.PORT ?? 3000));
+  const port = Number(process.env.PORT ?? 3000);
+
+  await app.listen(port);
+  console.log(`🚀 API NestJS rodando em: http://localhost:${port}`);
+  console.log(`📚 Swagger: http://localhost:${port}/api`);
+  console.log(`🌐 CORS origins: ${corsOrigins.join(', ') || 'Nenhuma'}`);
 }
 
 void bootstrap();

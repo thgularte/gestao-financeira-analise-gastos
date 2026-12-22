@@ -244,7 +244,13 @@ export class InvestmentsRepository {
           dto.notes ?? null,
         ],
       );
-      return mapValuation(r.rows[0]);
+      const created = mapValuation(r.rows[0]);
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'INVESTMENT_VALUATION', $2, 'CREATE', '{}'::jsonb, $3::jsonb, $4)`,
+        [userId, created.id, JSON.stringify(created), null],
+      );
+      return created;
     });
   }
 
@@ -286,7 +292,13 @@ export class InvestmentsRepository {
           dto.destinationAccountId,
         ],
       );
-      return mapInvestmentTransaction(r.rows[0]);
+      const created = mapInvestmentTransaction(r.rows[0]);
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'INVESTMENT_MOVEMENT', $2, 'CREATE', '{}'::jsonb, $3::jsonb, $4)`,
+        [userId, created.id, JSON.stringify(created), null],
+      );
+      return created;
     });
   }
 

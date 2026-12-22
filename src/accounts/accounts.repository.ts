@@ -110,12 +110,27 @@ export class AccountsRepository {
           dto.initialBalanceDate,
         ],
       );
-      return mapAccount(result.rows[0]);
+      const created = mapAccount(result.rows[0]);
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'ACCOUNT', $2, 'CREATE', '{}'::jsonb, $3::jsonb, $4)`,
+        [userId, created.id, JSON.stringify(created), null],
+      );
+      return created;
     });
   }
 
   update(userId: string, id: string, dto: UpdateAccountDto) {
     return this.database.withUserTransaction(userId, async (client) => {
+      // Capture before state
+      const beforeResult = await client.query<AccountRow>(
+        `SELECT ${columns} FROM public.accounts WHERE id = $1 AND user_id = $2`,
+        [id, userId],
+      );
+      if (!beforeResult.rows[0])
+        throw new NotFoundException('Conta não encontrada.');
+      const before = mapAccount(beforeResult.rows[0]);
+
       const result = await client.query<AccountRow>(
         `UPDATE public.accounts SET
            name = COALESCE($3,name),
@@ -129,8 +144,15 @@ export class AccountsRepository {
           dto.institutionName?.trim() || null,
         ],
       );
-      if (!result.rows[0]) throw new NotFoundException('Conta não encontrada.');
-      return mapAccount(result.rows[0]);
+      const after = mapAccount(result.rows[0]);
+
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'ACCOUNT', $2, 'UPDATE', $3::jsonb, $4::jsonb, $5)`,
+        [userId, id, JSON.stringify(before), JSON.stringify(after), null],
+      );
+
+      return after;
     });
   }
 

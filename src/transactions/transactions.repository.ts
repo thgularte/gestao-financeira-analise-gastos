@@ -274,7 +274,13 @@ export class TransactionsRepository {
           input.notes ?? null,
         ],
       );
-      return mapTransaction(result.rows[0]);
+      const created = mapTransaction(result.rows[0]);
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'INCOME', $2, 'CREATE', '{}'::jsonb, $3::jsonb, $4)`,
+        [userId, created.id, JSON.stringify(created), null],
+      );
+      return created;
     });
   }
 
@@ -306,7 +312,13 @@ export class TransactionsRepository {
           input.destinationAccountId,
         ],
       );
-      return mapTransaction(result.rows[0]);
+      const created = mapTransaction(result.rows[0]);
+      await client.query(
+        `INSERT INTO public.financial_change_log (user_id, entity_type, entity_id, action, before_data, after_data, reason)
+         VALUES ($1, 'TRANSFER', $2, 'CREATE', '{}'::jsonb, $3::jsonb, $4)`,
+        [userId, created.id, JSON.stringify(created), null],
+      );
+      return created;
     });
   }
 

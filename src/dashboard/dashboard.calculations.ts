@@ -132,7 +132,7 @@ export function calculateDashboardSummary(
   const accountRows = accounts.map((account) => {
     let balance = account.initial_balance_cents;
     for (const tx of transactions) {
-      if (tx.transaction_date <= account.initial_balance_date) continue;
+      if (tx.transaction_date < account.initial_balance_date) continue;
       const source = tx.source_account_id === account.id;
       const destination = tx.destination_account_id === account.id;
       if (
