@@ -4,7 +4,7 @@
 
 As referências de partida são `65af3231` na API e `a9003cc4` no app. Há alterações locais no backend.
 
-**[SPEC-01 em andamento](SPEC-01-ambiente.md)** · Atualização de 23/12/2026. As quatro falhas do Backend CI foram corrigidas nos testes e validadas em cópia limpa com PostgreSQL descartável, com 107/107 testes aprovados. A02 aguarda a nova execução remota de integração. A03 passou no OpenAPI contract remoto. A referência migrada de A01/A04 continua pendente.
+**[SPEC-01 parcialmente validada](SPEC-01-ambiente.md)** ? 23/12/2026. CI e contrato positivos nos dois projetos. A02 e A03 validadas, A01/A04 pendentes no cen?rio migrado. [SPEC-02 iniciada](SPEC-02-movimentacoes.md), com corre??es de cache e navega??o validadas no frontend. M03/M04 ainda em execu??o e sem aceite migrado.
 
 ## Marcos e dependências
 

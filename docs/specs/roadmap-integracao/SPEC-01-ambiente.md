@@ -4,6 +4,12 @@
 
 ## Execução e limitações
 
+### Revisão após CI positivo · 23/12/2026
+
+Ambiente e contrato validados remotamente. [Frontend CI 51351652736](https://github.com/thgularte/finance-app/actions/runs/51351652736) e [OpenAPI do frontend 51351652762](https://github.com/thgularte/finance-app/actions/runs/51351652762) passaram em `5d30f08`. [Backend CI 51362170543](https://github.com/thgularte/gestao-financeira-analise-gastos/actions/runs/51362170543) e [OpenAPI do backend 51362170739](https://github.com/thgularte/gestao-financeira-analise-gastos/actions/runs/51362170739) passaram em `6123a85`.
+
+A02 está VALIDATED e A03 está VALIDATED para essas revisões. A01 permanece PASS sintético com reprodução migrada pendente e A04 permanece pendente na cópia migrada. O status global continua parcial. A SPEC-02 pode avançar nas correções demonstradas e na jornada sintética, registrando separadamente o aceite migrado. Os resultados abaixo preservam a evidência histórica.
+
 ### Correção das quatro falhas de integração · 23/12/2026
 
 O run Backend CI 51360000414 chegou ao Jest e falhou nas fases 1, 4A, 4B e 5B. A proposta é incorporar as correções locais de limpeza dos logs antes dos usuários, expectativa CREATE/UPDATE/CANCEL e competências futuras na fase 4A. Na fase 5B, substituir dezembro/janeiro fixos por um mês futuro e seu sucessor, incluindo compra, pagamentos, períodos e fatos SQL da projeção. O contrato e as regras de negócio permanecem os existentes. A validação será feita em PostgreSQL 18.3 descartável com destino efetivo db_finance_app_teste confirmado e apenas os quatro testes corrigidos sobre a revisão publicada.
