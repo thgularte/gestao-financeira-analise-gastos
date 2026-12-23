@@ -176,4 +176,47 @@ describe('Transactions pagination rollout', () => {
       .set(auth(tokenA))
       .expect(400);
   });
+
+  it('keeps history pages complete and deterministic when dates and creation times tie', async () => {
+    const account = await database.query<{ id: string }>(
+      'SELECT id FROM public.accounts WHERE user_id=$1 LIMIT 1',
+      [userAId],
+    );
+    const category = await database.query<{ id: string }>(
+      'SELECT id FROM public.categories WHERE user_id=$1 LIMIT 1',
+      [userAId],
+    );
+    const inserted = await database.query<{ id: string }>(
+      `INSERT INTO public.transactions
+       (user_id,transaction_type,transaction_date,description,amount_cents,source_account_id,category_id,is_essential,payment_method,created_at)
+       SELECT $1,'EXPENSE','2027-01-31'::date,'Empate '||n,100,$2,$3,true,'PIX','2027-01-31T12:00:00Z'::timestamptz
+       FROM generate_series(1,26) n RETURNING id`,
+      [userAId, account.rows[0].id, category.rows[0].id],
+    );
+    const ids: string[] = [];
+    for (const page of [0, 1]) {
+      const result = await request(app.getHttpServer())
+        .get(
+          `/api/v1/transactions/history?month=2027-01-01&page=${page}&pageSize=25`,
+        )
+        .set(auth(tokenA))
+        .expect(200);
+      expect(result.body.total).toBe(26);
+      expect(result.body.entries).toHaveLength(page === 0 ? 25 : 1);
+      const entries: { transaction: { id: string } }[] = result.body.entries;
+      ids.push(...entries.map((entry) => entry.transaction.id));
+    }
+    expect(new Set(ids).size).toBe(26);
+    expect(ids).toEqual(
+      inserted.rows
+        .map((row) => row.id)
+        .sort()
+        .reverse(),
+    );
+    const other = await request(app.getHttpServer())
+      .get('/api/v1/transactions/history?month=2027-01-01&page=0&pageSize=25')
+      .set(auth(tokenB))
+      .expect(200);
+    expect(other.body.total).toBe(0);
+  });
 });

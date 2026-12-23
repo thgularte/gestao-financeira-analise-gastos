@@ -48,6 +48,11 @@ describe('Finance API phase 3 (PostgreSQL cards integration)', () => {
   };
 
   beforeAll(async () => {
+    if (process.env.DATABASE_NAME !== 'db_finance_app_teste') {
+      throw new Error(
+        'Phase 3 integration tests require DATABASE_NAME=db_finance_app_teste.',
+      );
+    }
     const m = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

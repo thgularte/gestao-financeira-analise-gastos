@@ -34,15 +34,23 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
   let correctedBudgetExpenseId: string;
   let incomeId: string;
   let transferId: string;
+  let accountAInitialBalanceCents = 0n;
+  let accountA2InitialBalanceCents = 0n;
+  let initialBalanceAfterIncomeCents = 0n;
 
   const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const emailA = `phase2a-a-${suffix}@example.test`;
   const emailB = `phase2a-b-${suffix}@example.test`;
   const password = 'Integration-Password-123';
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const date = (day: number) => {
+    const now = new Date();
+    return `${now.toISOString().slice(0, 7)}-${String(day).padStart(2, '0')}`;
+  };
+  const period = `${date(1).slice(0, 7)}-01`;
 
   const expense = (overrides: Record<string, unknown> = {}) => ({
-    transactionDate: '2026-11-21',
+    transactionDate: date(21),
     description: 'Mercado da semana',
     amountCents: 12345,
     categoryId: categoryA,
@@ -55,7 +63,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     ...overrides,
   });
   const income = (overrides: Record<string, unknown> = {}) => ({
-    transactionDate: '2026-11-20',
+    transactionDate: date(20),
     description: 'Salário de novembro',
     amountCents: 500000,
     destinationAccountId: accountA,
@@ -65,7 +73,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     ...overrides,
   });
   const transfer = (overrides: Record<string, unknown> = {}) => ({
-    transactionDate: '2026-11-19',
+    transactionDate: date(19),
     description: 'Entre minhas contas',
     amountCents: 10000,
     sourceAccountId: accountA,
@@ -74,6 +82,11 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
   });
 
   beforeAll(async () => {
+    if (process.env.DATABASE_NAME !== 'db_finance_app_teste') {
+      throw new Error(
+        'Phase 2A integration tests require DATABASE_NAME=db_finance_app_teste.',
+      );
+    }
     const testingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -83,7 +96,12 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     setupOpenApi(app);
     await app.init();
     database = app.get(DatabaseService);
-    await database.query('SELECT 1');
+    const databaseIdentity = await database.query<{
+      current_database: string;
+    }>('SELECT current_database()');
+    expect(databaseIdentity.rows[0].current_database).toBe(
+      'db_finance_app_teste',
+    );
 
     const signupA = await request(app.getHttpServer())
       .post('/api/v1/auth/sign-up')
@@ -111,6 +129,10 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     accountA2 = (await createAccount(tokenA, 'Conta destino A', 'DIGITAL')).body
       .id;
     accountB = (await createAccount(tokenB, 'Conta B', 'CASH')).body.id;
+    accountAInitialBalanceCents = await accountBalanceCents(accountA);
+    accountA2InitialBalanceCents = await accountBalanceCents(accountA2);
+    const accountBBalance = await accountBalanceCents(accountB);
+    expect(accountBBalance).toBe(0n);
     categoryA = (
       await request(app.getHttpServer())
         .post('/api/v1/categories')
@@ -143,16 +165,16 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     const budget = await database.query<{ id: string }>(
       `INSERT INTO public.budgets
         (user_id, name, category_id, monthly_amount_cents, starts_on)
-       VALUES ($1, 'Fixture budget', $2, 100000, '2026-11-01') RETURNING id`,
-      [userAId, categoryA],
+       VALUES ($1, 'Fixture budget', $2, 100000, $3::date) RETURNING id`,
+      [userAId, categoryA, period],
     );
-    const period = await database.query<{ id: string }>(
+    const budgetPeriod = await database.query<{ id: string }>(
       `INSERT INTO public.budget_periods
         (user_id, budget_id, period_month, reserved_amount_cents)
-       VALUES ($1, $2, '2026-11-01', 50000) RETURNING id`,
-      [userAId, budget.rows[0].id],
+       VALUES ($1, $2, $3::date, 50000) RETURNING id`,
+      [userAId, budget.rows[0].id, period],
     );
-    budgetPeriodA = period.rows[0].id;
+    budgetPeriodA = budgetPeriod.rows[0].id;
     const reserve = await database.query<{ id: string }>(
       `INSERT INTO public.reserves (user_id, name, target_amount_cents)
        VALUES ($1, 'Fixture reserve', 50000) RETURNING id`,
@@ -162,8 +184,8 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     await database.query(
       `INSERT INTO public.reserve_movements
         (user_id, reserve_id, movement_type, amount_cents, movement_date)
-       VALUES ($1, $2, 'ADD', 20000, '2026-11-01')`,
-      [userAId, reserveA],
+       VALUES ($1, $2, 'ADD', 20000, $3::date)`,
+      [userAId, reserveA, period],
     );
   });
 
@@ -207,6 +229,10 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
         [ids],
       );
       await database.query(
+        'DELETE FROM public.investments WHERE user_id = ANY($1::uuid[])',
+        [ids],
+      );
+      await database.query(
         'DELETE FROM public.accounts WHERE user_id = ANY($1::uuid[])',
         [ids],
       );
@@ -218,10 +244,65 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     await app?.close();
   });
 
+  async function captureAccountLedger(label: string) {
+    const ledger = await database.query(
+      `SELECT a.id AS account_id, a.initial_balance_cents::text,
+              a.initial_balance_date::text, t.id AS transaction_id,
+              t.transaction_type, t.amount_cents::text,
+              t.transaction_date::text, t.source_account_id,
+              t.destination_account_id, t.cancelled_at
+         FROM public.accounts a
+         LEFT JOIN public.transactions t
+           ON t.user_id = a.user_id
+          AND (t.source_account_id = a.id OR t.destination_account_id = a.id)
+        WHERE a.user_id = $1 AND a.id = ANY($2::uuid[])
+        ORDER BY a.id, t.transaction_date, t.created_at, t.id`,
+      [userAId, [accountA, accountA2]],
+    );
+    console.log(`PHASE2A_LEDGER_${label}`, ledger.rows);
+    return ledger.rows;
+  }
+
+  async function accountBalanceCents(accountId: string): Promise<bigint> {
+    const result = await database.query<{
+      initial_balance_cents: string;
+      transaction_delta_cents: string;
+    }>(
+      `SELECT a.initial_balance_cents::text,
+        COALESCE(SUM(CASE
+          WHEN t.transaction_type IN ('INCOME', 'LOAN_REPAYMENT')
+            AND t.destination_account_id = a.id THEN t.amount_cents
+          WHEN t.transaction_type IN ('EXPENSE', 'CARD_PAYMENT', 'LOAN_DISBURSEMENT', 'DEBT_PAYMENT')
+            AND t.source_account_id = a.id THEN -t.amount_cents
+          WHEN t.transaction_type IN ('TRANSFER', 'INVESTMENT_TRANSFER')
+            AND t.destination_account_id = a.id THEN t.amount_cents
+          WHEN t.transaction_type IN ('TRANSFER', 'INVESTMENT_TRANSFER')
+            AND t.source_account_id = a.id THEN -t.amount_cents
+          ELSE 0
+        END), 0)::text AS transaction_delta_cents
+       FROM public.accounts a
+       LEFT JOIN public.transactions t
+         ON t.user_id = a.user_id
+        AND t.cancelled_at IS NULL
+        AND t.transaction_date >= a.initial_balance_date
+        AND (t.source_account_id = a.id OR t.destination_account_id = a.id)
+       WHERE a.id = $1 AND a.user_id = $2
+       GROUP BY a.id, a.initial_balance_cents`,
+      [accountId, accountId === accountB ? userBId : userAId],
+    );
+    expect(result.rows).toHaveLength(1);
+    return (
+      BigInt(result.rows[0].initial_balance_cents) +
+      BigInt(result.rows[0].transaction_delta_cents)
+    );
+  }
+
   async function createAccount(
     token: string,
     name: string,
     accountType: string,
+    initialBalanceDate = period,
+    initialBalanceCents = 0,
   ) {
     return request(app.getHttpServer())
       .post('/api/v1/accounts')
@@ -229,13 +310,15 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
       .send({
         name,
         accountType,
-        initialBalanceCents: 0,
-        initialBalanceDate: '2026-11-01',
+        initialBalanceCents,
+        initialBalanceDate,
       })
       .expect(201);
   }
 
   it('creates expense, lists active month rows and returns enriched history', async () => {
+    const initialBalanceA = await accountBalanceCents(accountA);
+    expect(initialBalanceA).toBe(accountAInitialBalanceCents);
     const created = await request(app.getHttpServer())
       .post('/api/v1/transactions/expenses')
       .set(auth(tokenA))
@@ -245,13 +328,15 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     expect(created.body).toMatchObject({
       transactionType: 'EXPENSE',
       amountCents: 12345,
-      transactionDate: '2026-11-21',
+      transactionDate: date(21),
       categoryId: categoryA,
       sourceAccountId: accountA,
     });
+    const balanceAfterExpense = await accountBalanceCents(accountA);
+    expect(balanceAfterExpense).toBe(accountAInitialBalanceCents - 12345n);
 
     const month = await request(app.getHttpServer())
-      .get('/api/v1/transactions?month=2026-11-01')
+      .get(`/api/v1/transactions?month=${period}`)
       .set(auth(tokenA))
       .expect(200);
     expect(month.body.map((row: { id: string }) => row.id)).toContain(
@@ -259,7 +344,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     );
 
     const history = await request(app.getHttpServer())
-      .get('/api/v1/transactions/history?month=2026-11-01&page=0&pageSize=20')
+      .get(`/api/v1/transactions/history?month=${period}&page=0&pageSize=20`)
       .set(auth(tokenA))
       .expect(200);
     expect(history.body.entries).toContainEqual(
@@ -278,7 +363,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     expect(history.body).toMatchObject({ page: 0, pageSize: 20 });
     const filteredHistory = await request(app.getHttpServer())
       .get(
-        `/api/v1/transactions/history?month=2026-11-01&searchTerm=Mercado&transactionType=EXPENSE&categoryId=${categoryA}&accountId=${accountA}&isEssential=true&paymentMethod=PIX&page=0&pageSize=5`,
+        `/api/v1/transactions/history?month=${period}&searchTerm=Mercado&transactionType=EXPENSE&categoryId=${categoryA}&accountId=${accountA}&isEssential=true&paymentMethod=PIX&page=0&pageSize=5`,
       )
       .set(auth(tokenA))
       .expect(200);
@@ -292,6 +377,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
   });
 
   it('passes budget and reserve inputs through the PostgreSQL expense function', async () => {
+    const accountBalanceBefore = await accountBalanceCents(accountA);
     const created = await request(app.getHttpServer())
       .post('/api/v1/transactions/expenses')
       .set(auth(tokenA))
@@ -304,8 +390,11 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
       )
       .expect(201);
     budgetExpenseId = created.body.id;
+    expect(await accountBalanceCents(accountA)).toBe(
+      accountBalanceBefore - 12345n,
+    );
     const history = await request(app.getHttpServer())
-      .get('/api/v1/transactions/history?month=2026-11-01&searchTerm=coberta')
+      .get(`/api/v1/transactions/history?month=${period}&searchTerm=coberta`)
       .set(auth(tokenA))
       .expect(200);
     expect(history.body.entries[0]).toMatchObject({
@@ -317,6 +406,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
   });
 
   it('corrects an expense linked to a budget period and preserves link history', async () => {
+    const balanceBefore = await accountBalanceCents(accountA);
     const created = await request(app.getHttpServer())
       .post('/api/v1/transactions/expenses')
       .set(auth(tokenA))
@@ -368,6 +458,8 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     expect(links.rows).toHaveLength(2);
     expect(links.rows[0].cancelled_at).not.toBeNull();
     expect(links.rows[1].cancelled_at).toBeNull();
+    const correctedBudgetBalance = await accountBalanceCents(accountA);
+    expect(correctedBudgetBalance).toBe(balanceBefore - 22345n);
 
     await expect(
       database.withUserTransaction(userAId, (client) =>
@@ -419,12 +511,19 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
   });
 
   it('creates income and transfer as distinct neutral transaction types', async () => {
+    const incomeBalanceBefore = await accountBalanceCents(accountA);
+    expect(incomeBalanceBefore).toBe(
+      accountAInitialBalanceCents - 12345n * 3n - 10000n,
+    );
     const createdIncome = await request(app.getHttpServer())
       .post('/api/v1/transactions/incomes')
       .set(auth(tokenA))
       .send(income())
       .expect(201);
     incomeId = createdIncome.body.id;
+    const incomeBalanceAfter = await accountBalanceCents(accountA);
+    expect(incomeBalanceAfter).toBe(incomeBalanceBefore + 500000n);
+    initialBalanceAfterIncomeCents = incomeBalanceAfter;
     expect(createdIncome.body).toMatchObject({
       transactionType: 'INCOME',
       amountCents: 500000,
@@ -442,12 +541,23 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
       .set(auth(tokenA))
       .send(income({ destinationAccountId: accountB }))
       .expect(404);
+    const transferSourceBefore = await accountBalanceCents(accountA);
+    const transferDestinationBefore = await accountBalanceCents(accountA2);
+    expect(transferSourceBefore).toBe(initialBalanceAfterIncomeCents);
+    expect(transferDestinationBefore).toBe(accountA2InitialBalanceCents);
     const createdTransfer = await request(app.getHttpServer())
       .post('/api/v1/transactions/transfers')
       .set(auth(tokenA))
       .send(transfer())
       .expect(201);
     transferId = createdTransfer.body.id;
+    expect(await accountBalanceCents(accountA)).toBe(
+      transferSourceBefore - 10000n,
+    );
+    expect(await accountBalanceCents(accountA2)).toBe(
+      transferDestinationBefore + 10000n,
+    );
+    initialBalanceAfterTransferCents = await accountBalanceCents(accountA);
     expect(createdTransfer.body).toMatchObject({
       transactionType: 'TRANSFER',
       amountCents: 10000,
@@ -474,7 +584,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     ).toEqual(expect.arrayContaining(['EXPENSE', 'INCOME', 'TRANSFER']));
     const history = await request(app.getHttpServer())
       .get(
-        '/api/v1/transactions/history?month=2026-11-01&transactionType=INCOME',
+        `/api/v1/transactions/history?month=${period}&transactionType=INCOME`,
       )
       .set(auth(tokenA))
       .expect(200);
@@ -494,6 +604,19 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
     expect(storedExpense.rows).toHaveLength(1);
     expect(storedExpense.rows[0].transaction_type).toBe('EXPENSE');
     expect(storedExpense.rows[0].cancelled_at).toBeNull();
+    await captureAccountLedger('BEFORE_EXPENSE_CORRECTION');
+    const expenseBalanceBeforeCorrection = await accountBalanceCents(accountA);
+    const expenseRowBeforeCorrection = await database.query<{
+      amount_cents: string;
+    }>(
+      `SELECT amount_cents::text FROM public.transactions
+       WHERE id = $1 AND user_id = $2 AND cancelled_at IS NULL`,
+      [expenseId, userAId],
+    );
+    expect(expenseRowBeforeCorrection.rows).toHaveLength(1);
+    expect(expenseBalanceBeforeCorrection).toBe(
+      accountAInitialBalanceCents - 47035n + 500000n - 10000n,
+    );
     const correctedExpense = expense({
       description: 'Mercado corrigido',
       amountCents: 22345,
@@ -509,18 +632,62 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
         expect(res.body.amountCents).toBe(22345);
         expect(res.body.description).toBe('Mercado corrigido');
       });
+    const expenseBalanceAfterCorrection = await accountBalanceCents(accountA);
+    expect(expenseBalanceAfterCorrection).toBe(
+      expenseBalanceBeforeCorrection - 10000n,
+    );
+    await captureAccountLedger('AFTER_EXPENSE_CORRECTION');
+    const incomeBalanceBeforeCorrection = await accountBalanceCents(accountA);
+    expect(incomeBalanceBeforeCorrection).toBe(
+      accountAInitialBalanceCents - 57035n + 500000n - 10000n,
+    );
     await request(app.getHttpServer())
       .put(`/api/v1/transactions/incomes/${incomeId}`)
       .set(auth(tokenA))
       .send(income({ amountCents: 510000, reason: 'Ajuste salarial' }))
       .expect(200)
       .expect((res) => expect(res.body.amountCents).toBe(510000));
+    expect(await accountBalanceCents(accountA)).toBe(
+      incomeBalanceBeforeCorrection + 10000n,
+    );
+    const transferSourceBeforeCorrection = await accountBalanceCents(accountA);
+    const transferDestinationBeforeCorrection =
+      await accountBalanceCents(accountA2);
+    expect(transferSourceBeforeCorrection).toBe(
+      incomeBalanceBeforeCorrection + 10000n,
+    );
+    expect(transferDestinationBeforeCorrection).toBe(
+      accountA2InitialBalanceCents + 10000n,
+    );
     await request(app.getHttpServer())
       .put(`/api/v1/transactions/transfers/${transferId}`)
       .set(auth(tokenA))
       .send(transfer({ amountCents: 11000, reason: 'Correção' }))
       .expect(200)
       .expect((res) => expect(res.body.amountCents).toBe(11000));
+    expect(await accountBalanceCents(accountA)).toBe(
+      transferSourceBeforeCorrection - 1000n,
+    );
+    const transferAfterCorrection = await database.query<{
+      amount_cents: string;
+      source_account_id: string;
+      destination_account_id: string;
+      cancelled_at: Date | null;
+    }>(
+      `SELECT amount_cents::text, source_account_id, destination_account_id, cancelled_at
+       FROM public.transactions WHERE id = $1 AND user_id = $2`,
+      [transferId, userAId],
+    );
+    expect(transferAfterCorrection.rows).toHaveLength(1);
+    expect(transferAfterCorrection.rows[0]).toMatchObject({
+      amount_cents: '11000',
+      source_account_id: accountA,
+      destination_account_id: accountA2,
+      cancelled_at: null,
+    });
+    expect(await accountBalanceCents(accountA2)).toBe(
+      transferDestinationBeforeCorrection + 1000n,
+    );
 
     for (const [kind, id, input] of [
       ['expenses', expenseId, correctedExpense],
@@ -548,6 +715,17 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
   });
 
   it('cancels logically, returns updated rows, retains history and excludes rows from active lists', async () => {
+    await captureAccountLedger('BEFORE_CANCELLATION');
+    const expenseBalanceBeforeCancellation =
+      await accountBalanceCents(accountA);
+    const transferDestinationBeforeCancellation =
+      await accountBalanceCents(accountA2);
+    expect(expenseBalanceBeforeCancellation).toBe(
+      accountAInitialBalanceCents - 11000n - 57035n + 510000n,
+    );
+    expect(transferDestinationBeforeCancellation).toBe(
+      accountA2InitialBalanceCents + 11000n,
+    );
     for (const [kind, id] of [
       ['expenses', expenseId],
       ['expenses', budgetExpenseId],
@@ -562,9 +740,16 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
         .expect(200);
       expect(cancelled.body.cancelledAt).toEqual(expect.any(String));
     }
+    expect(await accountBalanceCents(accountA)).toBe(
+      accountAInitialBalanceCents,
+    );
+    await captureAccountLedger('AFTER_CANCELLATION');
+    expect(await accountBalanceCents(accountA2)).toBe(
+      accountA2InitialBalanceCents,
+    );
 
     const month = await request(app.getHttpServer())
-      .get('/api/v1/transactions?month=2026-11-01')
+      .get(`/api/v1/transactions?month=${period}`)
       .set(auth(tokenA))
       .expect(200);
     expect(month.body.map((row: { id: string }) => row.id)).not.toEqual(
@@ -577,7 +762,7 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
       ]),
     );
     const history = await request(app.getHttpServer())
-      .get('/api/v1/transactions/history?month=2026-11-01&page=0&pageSize=50')
+      .get(`/api/v1/transactions/history?month=${period}&page=0&pageSize=50`)
       .set(auth(tokenA))
       .expect(200);
     const historicalIds = history.body.entries.map(
@@ -627,6 +812,218 @@ describe('Finance API phase 2A (PostgreSQL transactions integration)', () => {
       ],
     );
     expect(Number(cancelLog.rows[0].count)).toBe(5);
+  });
+
+  it('includes same-day active movements in account and dashboard balances', async () => {
+    const openingDate = period;
+    const checking = (
+      await createAccount(
+        tokenA,
+        'Same-day checking',
+        'CHECKING',
+        openingDate,
+        100000,
+      )
+    ).body.id as string;
+    const destination = (
+      await createAccount(
+        tokenA,
+        'Same-day destination',
+        'DIGITAL',
+        openingDate,
+        25000,
+      )
+    ).body.id as string;
+    const investmentAccount = (
+      await createAccount(
+        tokenA,
+        'Same-day investment account',
+        'INVESTMENT',
+        openingDate,
+        40000,
+      )
+    ).body.id as string;
+    const investment = await request(app.getHttpServer())
+      .post('/api/v1/investments')
+      .set(auth(tokenA))
+      .send({
+        accountId: investmentAccount,
+        name: 'Same-day investment',
+        description: null,
+      })
+      .expect(201);
+    expect(investment.body.accountId).toBe(investmentAccount);
+
+    const previousDate = new Date(`${openingDate}T00:00:00.000Z`);
+    previousDate.setUTCDate(previousDate.getUTCDate() - 1);
+    const beforeOpeningDate = previousDate.toISOString().slice(0, 10);
+    await request(app.getHttpServer())
+      .post('/api/v1/transactions/expenses')
+      .set(auth(tokenA))
+      .send(
+        expense({
+          transactionDate: beforeOpeningDate,
+          sourceAccountId: checking,
+          amountCents: 5000,
+          description: 'Before opening balance date',
+        }),
+      )
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/transactions/incomes')
+      .set(auth(tokenA))
+      .send(
+        income({
+          transactionDate: openingDate,
+          destinationAccountId: checking,
+          amountCents: 50000,
+        }),
+      )
+      .expect(201);
+    expect(await accountBalanceCents(checking)).toBe(150000n);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/transactions/expenses')
+      .set(auth(tokenA))
+      .send(
+        expense({
+          transactionDate: openingDate,
+          sourceAccountId: checking,
+          amountCents: 10000,
+        }),
+      )
+      .expect(201);
+    expect(await accountBalanceCents(checking)).toBe(140000n);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/transactions/transfers')
+      .set(auth(tokenA))
+      .send(
+        transfer({
+          transactionDate: openingDate,
+          sourceAccountId: checking,
+          destinationAccountId: destination,
+          amountCents: 20000,
+        }),
+      )
+      .expect(201);
+    expect(await accountBalanceCents(checking)).toBe(120000n);
+    expect(await accountBalanceCents(destination)).toBe(45000n);
+
+    const investmentMovement = await request(app.getHttpServer())
+      .post('/api/v1/investments/movements')
+      .set(auth(tokenA))
+      .send({
+        transactionDate: openingDate,
+        description: 'Same-day investment transfer',
+        amountCents: 15000,
+        sourceAccountId: checking,
+        destinationAccountId: investmentAccount,
+      })
+      .expect(201);
+    expect(investmentMovement.body.transactionType).toBe('INVESTMENT_TRANSFER');
+    expect(await accountBalanceCents(checking)).toBe(105000n);
+    expect(await accountBalanceCents(investmentAccount)).toBe(55000n);
+
+    const correctableExpense = await request(app.getHttpServer())
+      .post('/api/v1/transactions/expenses')
+      .set(auth(tokenA))
+      .send(
+        expense({
+          transactionDate: openingDate,
+          sourceAccountId: checking,
+          amountCents: 4000,
+        }),
+      )
+      .expect(201);
+    expect(await accountBalanceCents(checking)).toBe(101000n);
+    await request(app.getHttpServer())
+      .put(`/api/v1/transactions/expenses/${correctableExpense.body.id}`)
+      .set(auth(tokenA))
+      .send(
+        expense({
+          transactionDate: openingDate,
+          sourceAccountId: checking,
+          amountCents: 6000,
+          reason: 'Same-day correction',
+        }),
+      )
+      .expect(200);
+    expect(await accountBalanceCents(checking)).toBe(99000n);
+    await request(app.getHttpServer())
+      .post(
+        `/api/v1/transactions/expenses/${correctableExpense.body.id}/cancel`,
+      )
+      .set(auth(tokenA))
+      .send({ reason: 'Same-day cancellation' })
+      .expect(200);
+    expect(await accountBalanceCents(checking)).toBe(105000n);
+
+    const cancelledIncome = await request(app.getHttpServer())
+      .post('/api/v1/transactions/incomes')
+      .set(auth(tokenA))
+      .send(
+        income({
+          transactionDate: openingDate,
+          destinationAccountId: checking,
+          amountCents: 7000,
+        }),
+      )
+      .expect(201);
+    expect(await accountBalanceCents(checking)).toBe(112000n);
+    await request(app.getHttpServer())
+      .post(`/api/v1/transactions/incomes/${cancelledIncome.body.id}/cancel`)
+      .set(auth(tokenA))
+      .send({ reason: 'Same-day income cancellation' })
+      .expect(200);
+
+    // This SQL ledger is independent of the dashboard's TypeScript calculation.
+    const sqlBalances = await database.query<{
+      id: string;
+      balance_cents: string;
+    }>(
+      `SELECT a.id,
+              (a.initial_balance_cents + COALESCE(sum(CASE
+                WHEN t.transaction_type IN ('INCOME','LOAN_REPAYMENT')
+                  AND t.destination_account_id=a.id THEN t.amount_cents
+                WHEN t.transaction_type IN ('EXPENSE','CARD_PAYMENT','LOAN_DISBURSEMENT','DEBT_PAYMENT')
+                  AND t.source_account_id=a.id THEN -t.amount_cents
+                WHEN t.transaction_type IN ('TRANSFER','INVESTMENT_TRANSFER')
+                  AND t.destination_account_id=a.id THEN t.amount_cents
+                WHEN t.transaction_type IN ('TRANSFER','INVESTMENT_TRANSFER')
+                  AND t.source_account_id=a.id THEN -t.amount_cents
+                ELSE 0 END),0))::text AS balance_cents
+         FROM public.accounts a
+         LEFT JOIN public.transactions t
+           ON t.user_id=a.user_id
+          AND t.cancelled_at IS NULL
+          AND t.transaction_date >= a.initial_balance_date
+          AND (t.source_account_id=a.id OR t.destination_account_id=a.id)
+         WHERE a.user_id=$1 AND a.id=ANY($2::uuid[])
+         GROUP BY a.id,a.initial_balance_cents`,
+      [userAId, [checking, destination, investmentAccount]],
+    );
+    const expectedSqlBalances = new Map(
+      sqlBalances.rows.map((row) => [row.id, BigInt(row.balance_cents)]),
+    );
+    expect(expectedSqlBalances).toEqual(
+      new Map([
+        [checking, 105000n],
+        [destination, 45000n],
+        [investmentAccount, 55000n],
+      ]),
+    );
+
+    const dashboard = await request(app.getHttpServer())
+      .get(`/api/v1/dashboard/summary?month=${period}`)
+      .set(auth(tokenA))
+      .expect(200);
+    for (const [id, balanceCents] of expectedSqlBalances) {
+      expect(dashboard.body.accounts).toContainEqual(
+        expect.objectContaining({ id, balanceCents: Number(balanceCents) }),
+      );
+    }
   });
 
   it('publishes phase 2A paths in OpenAPI', async () => {

@@ -655,7 +655,7 @@ describe('Finance API phase 5A (loans and debts)', () => {
     ).body;
     let result = account.initialBalanceCents as number;
     for (const transaction of transactions) {
-      if (transaction.transactionDate <= account.initialBalanceDate) continue;
+      if (transaction.transactionDate < account.initialBalanceDate) continue;
       const source = transaction.sourceAccountId === accountId;
       const destination = transaction.destinationAccountId === accountId;
       if (

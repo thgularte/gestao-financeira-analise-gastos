@@ -165,7 +165,7 @@ export class TransactionsRepository {
          LEFT JOIN public.income_sources income_source
            ON income_source.user_id = t.user_id AND income_source.id = t.income_source_id
          WHERE ${whereSql}
-         ORDER BY t.transaction_date DESC, t.created_at DESC
+         ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
          LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
         pageValues,
       ),
