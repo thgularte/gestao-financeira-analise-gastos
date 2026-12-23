@@ -577,7 +577,11 @@ describe('Finance API phase 4B (reserves and investments)', () => {
       `SELECT action FROM public.financial_change_log WHERE user_id=$1 AND entity_id=$2 ORDER BY created_at`,
       [userA, result.body.id],
     );
-    expect(audit.rows.map((x) => x.action)).toEqual(['UPDATE', 'CANCEL']);
+    expect(audit.rows.map((x) => x.action)).toEqual([
+      'CREATE',
+      'UPDATE',
+      'CANCEL',
+    ]);
   });
 
   it('isolates reserve and investment resources and prevents cross-user account use', async () => {

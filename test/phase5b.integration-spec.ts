@@ -26,8 +26,18 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
   let expenseId: string;
   const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const password = 'Integration-Password-123';
-  const month = '2026-11-01';
-  const today = '2026-11-22';
+  // Keep the fixture ahead of the real SQL clock, including at year boundaries.
+  const anchor = new Date();
+  const period = (offset: number) =>
+    new Date(
+      Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + offset, 1),
+    )
+      .toISOString()
+      .slice(0, 10);
+  const month = period(2);
+  const nextMonth = period(3);
+  const today = month.slice(0, 7) + '-22';
+  const purchaseDate = month.slice(0, 7) + '-15';
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   it('aggregates dashboard facts, keeps projections read-only and scopes the change log', async () => {
@@ -81,7 +91,7 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
           name: 'Checking principal',
           accountType: 'CHECKING',
           initialBalanceCents: 1_000_000,
-          initialBalanceDate: '2026-01-01',
+          initialBalanceDate: month,
         })
         .expect(201)
     ).body.id;
@@ -93,7 +103,7 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
           name: 'Checking secundária',
           accountType: 'CHECKING',
           initialBalanceCents: 0,
-          initialBalanceDate: '2026-01-01',
+          initialBalanceDate: month,
         })
         .expect(201)
     ).body.id;
@@ -105,7 +115,7 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
           name: 'Conta investimento',
           accountType: 'INVESTMENT',
           initialBalanceCents: 300_000,
-          initialBalanceDate: '2026-01-01',
+          initialBalanceDate: month,
         })
         .expect(201)
     ).body.id;
@@ -242,7 +252,7 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
       .post(`/api/v1/cards/${cardId}/purchases`)
       .set(auth(tokenA))
       .send({
-        purchaseDate: '2026-10-28',
+        purchaseDate,
         description: 'Compra parcelada dashboard',
         totalAmountCents: 10_200,
         categoryId: categoryA,
@@ -287,7 +297,7 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/budget-periods/generate')
       .set(auth(tokenA))
-      .send({ month: '2026-12-01' })
+      .send({ month: nextMonth })
       .expect(200);
     const fixedBillId = (
       await request(app.getHttpServer())
@@ -311,7 +321,7 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/fixed-bill-occurrences/generate')
       .set(auth(tokenA))
-      .send({ month: '2026-12-01' })
+      .send({ month: nextMonth })
       .expect(200);
     const sourceId2 = sourceId;
     await request(app.getHttpServer())
@@ -331,7 +341,12 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/recurring-income-occurrences/generate')
       .set(auth(tokenA))
-      .send({ month: '2026-12-01' })
+      .send({ month })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/api/v1/recurring-income-occurrences/generate')
+      .set(auth(tokenA))
+      .send({ month: nextMonth })
       .expect(200);
     const reserveId = (
       await request(app.getHttpServer())
@@ -442,8 +457,43 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
       .get(`/api/v1/dashboard/next-month?month=${month}`)
       .set(auth(tokenA))
       .expect(200);
+    // Reconcile the projected competence with its persisted facts.
+    const nextMonthProjectionFacts = await db.query<{
+      expected_income_cents: string;
+      fixed_bills_cents: string;
+      budget_cents: string;
+      income_count: number;
+      fixed_bill_count: number;
+      budget_count: number;
+    }>(
+      `SELECT
+         (SELECT COALESCE(sum(expected_amount_cents),0)::text
+          FROM public.recurring_income_occurrences
+          WHERE user_id=$1 AND period_month=$2::date AND status='EXPECTED') AS expected_income_cents,
+         (SELECT COALESCE(sum(reserved_amount_cents),0)::text
+          FROM public.fixed_bill_occurrences
+          WHERE user_id=$1 AND period_month=$2::date AND status='PENDING') AS fixed_bills_cents,
+         (SELECT COALESCE(sum(reserved_amount_cents),0)::text
+          FROM public.budget_periods
+          WHERE user_id=$1 AND period_month=$2::date) AS budget_cents,
+         (SELECT count(*)::int FROM public.recurring_income_occurrences
+          WHERE user_id=$1 AND period_month=$2::date AND status='EXPECTED') AS income_count,
+         (SELECT count(*)::int FROM public.fixed_bill_occurrences
+          WHERE user_id=$1 AND period_month=$2::date AND status='PENDING') AS fixed_bill_count,
+         (SELECT count(*)::int FROM public.budget_periods
+          WHERE user_id=$1 AND period_month=$2::date) AS budget_count`,
+      [userA, nextMonth],
+    );
+    expect(nextMonthProjectionFacts.rows[0]).toEqual({
+      expected_income_cents: '50000',
+      fixed_bills_cents: '150000',
+      budget_cents: '20000',
+      income_count: 1,
+      fixed_bill_count: 1,
+      budget_count: 1,
+    });
     expect(projection.body).toEqual({
-      periodMonth: '2026-12-01',
+      periodMonth: nextMonth,
       expectedIncomeCents: 50_000,
       expectedFixedBillsCents: 150_000,
       budgetCents: 20_000,
@@ -549,7 +599,12 @@ describe('Finance API phase 5B (dashboard and change log)', () => {
       .set(auth(tokenA))
       .expect(200);
     expect(secondLogPage.body).toMatchObject({ page: 1, pageSize: 1 });
-    expect(secondLogPage.body.entries).toHaveLength(0);
+    expect(secondLogPage.body.entries).toHaveLength(1);
+    expect(secondLogPage.body.entries[0]).toMatchObject({
+      entityId: expenseId,
+      action: 'CREATE',
+      reason: null,
+    });
     const otherUserLog = await request(app.getHttpServer())
       .get(`/api/v1/financial-change-log?entityId=${expenseId}`)
       .set(auth(tokenB))

@@ -4,6 +4,29 @@
 
 ## Execução e limitações
 
+### Correção das quatro falhas de integração · 23/12/2026
+
+O run Backend CI 51360000414 chegou ao Jest e falhou nas fases 1, 4A, 4B e 5B. A proposta é incorporar as correções locais de limpeza dos logs antes dos usuários, expectativa CREATE/UPDATE/CANCEL e competências futuras na fase 4A. Na fase 5B, substituir dezembro/janeiro fixos por um mês futuro e seu sucessor, incluindo compra, pagamentos, períodos e fatos SQL da projeção. O contrato e as regras de negócio permanecem os existentes. A validação será feita em PostgreSQL 18.3 descartável com destino efetivo db_finance_app_teste confirmado e apenas os quatro testes corrigidos sobre a revisão publicada.
+
+**Implementado e validado localmente em 23/12.** A cópia limpa de `e2b773e` recebeu somente os quatro arquivos de teste corrigidos. Node 22.13.0 com `npm ci`, PostgreSQL/pg_dump 18.3 em contêiner exclusivo, sem porta publicada. O preflight confirmou `db_finance_app_teste`, `127.0.0.1:5432`, versão 18.3 e zero tabelas antes da restauração. O manifesto foi validado antes da escrita. Contexto SQL, snapshot e ledger foram preparados conforme o CI, com zero migrations pendentes. As demais alterações locais de testes ficaram fora dessa execução.
+
+| Cenário | Esperado e observado | Resultado |
+|---|---|---|
+| Fase 1, limpeza | Logs dos usuários sintéticos removidos antes dos usuários, sem violação de FK | PASS |
+| Fase 4A, recorrências | Primeira geração cria uma ocorrência e repetição cria zero nas competências futuras | PASS |
+| Fase 4B, auditoria | CREATE, UPDATE e CANCEL para o movimento de investimento | PASS |
+| Fase 5B, dashboard | Caixa 1360000, despesas 10400, compromissos 192400 e projeção -123400 centavos | PASS |
+| Fase 5B, competências | Fevereiro/2027 e projeção março/2027 nesta execução, derivados automaticamente do relógio da suíte | PASS |
+
+Comandos executados no ambiente isolado.
+
+- `npm run test:integration -- --runTestsByPath test/phase1.integration-spec.ts test/phase4a.integration-spec.ts test/phase4b.integration-spec.ts test/phase5b.integration-spec.ts` — 4/4 suítes e 28/28 testes PASS.
+- `npm run test:integration -- --coverage --coverageDirectory=coverage/integration` — 31/31 suítes e 107/107 testes PASS. Cobertura de instruções 94,58% e linhas 94,94%.
+- `npm run typecheck` e `npm run lint` — PASS. O lint foi repetido após corrigir a formatação das duas funções de competência.
+- `npm run build` e `npm test -- --runInBand` — PASS, com 4/4 testes unitários.
+
+As correções integram esta entrega local. A nova execução do Backend CI no GitHub continua pendente. O [OpenAPI contract 51360000404](https://github.com/thgularte/gestao-financeira-analise-gastos/actions/runs/51360000404) já passou remotamente em 23/12, inclusive acesso privado, exportação e comparação.
+
 API `65af3231e711ca7fd100deafa1d49fbfb88f5d8f` com mudanças locais de ambiente e testes. App `a9003cc4b38f154f1c49f3ef9c666d0914a07e63` com ajustes de workflows e Playwright. A árvore da API já continha alterações nos testes de integração, Docker, configuração e documentação. Não houve publicação ou aplicação de migrations no banco existente.
 
 **A01 e A04 · PASS sintético, BLOCKED na cópia migrada.** Em Windows, o preflight conferiu PostgreSQL 18.3 local em loopback na porta 5432 e `current_database() = db_finance_app_teste`. O teste NestJS em `127.0.0.1:3100/api/v1` conferiu `/health`, `/health/ready`, identidade, perfil e dados via HTTP com os vínculos SQL de dois usuários criados para o teste. Fuso `America/Sao_Paulo`. O [registro do app](../../../../finance-app/specs/roadmap-integracao/SPEC-01-ambiente.md) detalha a navegação. A primeira carga não apresentou divergência nesse conjunto.

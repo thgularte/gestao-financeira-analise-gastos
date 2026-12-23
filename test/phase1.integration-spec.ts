@@ -108,6 +108,10 @@ describe('Finance API phase 1 (PostgreSQL integration)', () => {
         [ids],
       );
       await database.query(
+        'DELETE FROM public.financial_change_log WHERE user_id = ANY($1::uuid[])',
+        [ids],
+      );
+      await database.query(
         'DELETE FROM public.categories WHERE user_id = ANY($1::uuid[])',
         [ids],
       );

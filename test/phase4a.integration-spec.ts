@@ -29,13 +29,24 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
   const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const password = 'Integration-Password-123';
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const anchor = new Date();
+  const period = (offset: number) =>
+    new Date(
+      Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + offset, 1),
+    )
+      .toISOString()
+      .slice(0, 10);
+  const testMonth = period(2);
+  const monthAfter = period(3);
+  const monthTwoAfter = period(4);
+  const monthThreeAfter = period(5);
 
   const createFixedBill = (overrides: Record<string, unknown> = {}) => ({
     name: 'Aluguel',
     categoryId: categoryA,
     estimatedAmountCents: 150000,
     expectedDay: 5,
-    startsOn: '2026-11-01',
+    startsOn: testMonth,
     endsOn: null,
     isActive: true,
     ...overrides,
@@ -49,7 +60,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     workName: null,
     expectedDay: 5,
     destinationAccountId: accountA,
-    startsOn: '2026-11-01',
+    startsOn: testMonth,
     endsOn: null,
     isActive: true,
     ...overrides,
@@ -134,7 +145,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
           name: 'Conta A',
           accountType: 'CHECKING',
           initialBalanceCents: 0,
-          initialBalanceDate: '2026-11-01',
+          initialBalanceDate: `${testMonth.slice(0, 7)}-01`,
         })
         .expect(201)
     ).body.id;
@@ -146,7 +157,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
           name: 'Conta B',
           accountType: 'CHECKING',
           initialBalanceCents: 0,
-          initialBalanceDate: '2026-11-01',
+          initialBalanceDate: `${testMonth.slice(0, 7)}-01`,
         })
         .expect(201)
     ).body.id;
@@ -236,7 +247,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       name: 'Aluguel',
       estimatedAmountCents: 150000,
       expectedDay: 5,
-      startsOn: '2026-11-01',
+      startsOn: testMonth,
       isActive: true,
     });
     expect(
@@ -273,7 +284,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+          .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
           .set(auth(tokenB))
           .expect(200)
       ).body,
@@ -283,7 +294,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/fixed-bill-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2026-11-01' })
+          .send({ month: testMonth })
           .expect(200)
       ).body,
     ).toBe(1);
@@ -292,13 +303,13 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/fixed-bill-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2026-11-01' })
+          .send({ month: testMonth })
           .expect(200)
       ).body,
     ).toBe(0);
     const before = (
       await request(app.getHttpServer())
-        .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+        .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body[0];
@@ -327,7 +338,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     });
     const historical = (
       await request(app.getHttpServer())
-        .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+        .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body[0];
@@ -340,14 +351,14 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/fixed-bill-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2026-12-01' })
+          .send({ month: monthAfter })
           .expect(200)
       ).body,
     ).toBe(1);
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/fixed-bill-occurrences?month=2026-12-01')
+          .get(`/api/v1/fixed-bill-occurrences?month=${monthAfter}`)
           .set(auth(tokenA))
           .expect(200)
       ).body[0],
@@ -358,7 +369,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     await request(app.getHttpServer())
       .put(`/api/v1/fixed-bills/${bill.id}`)
       .set(auth(tokenA))
-      .send(createFixedBill({ startsOn: '2026-10-01' }))
+      .send(createFixedBill({ startsOn: period(-1) }))
       .expect(409);
     await request(app.getHttpServer())
       .delete(`/api/v1/fixed-bills/${bill.id}`)
@@ -375,14 +386,14 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/fixed-bill-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2027-01-01' })
+          .send({ month: monthTwoAfter })
           .expect(200)
       ).body,
     ).toBe(0);
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+          .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
           .set(auth(tokenA))
           .expect(200)
       ).body,
@@ -400,14 +411,14 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/fixed-bill-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2026-11-01' })
+          .send({ month: testMonth })
           .expect(200)
       ).body,
     ).toBe(1);
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+          .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
           .set(auth(tokenA))
           .expect(200)
       ).body,
@@ -425,11 +436,11 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     await request(app.getHttpServer())
       .post('/api/v1/fixed-bill-occurrences/generate')
       .set(auth(tokenA))
-      .send({ month: '2026-11-01' })
+      .send({ month: testMonth })
       .expect(200);
     const occurrence = (
       await request(app.getHttpServer())
-        .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+        .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.fixedBillId === bill.id);
@@ -438,7 +449,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       .set(auth(tokenB))
       .send({
         amountCents: 148000,
-        paymentDate: '2026-11-05',
+        paymentDate: `${testMonth.slice(0, 7)}-05`,
         sourceAccountId: accountB,
         paymentMethod: 'PIX',
         isEssential: true,
@@ -454,7 +465,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       .set(auth(tokenA))
       .send({
         amountCents: 148000,
-        paymentDate: '2026-11-05',
+        paymentDate: `${testMonth.slice(0, 7)}-05`,
         sourceAccountId: accountA,
         paymentMethod: 'PIX',
         isEssential: true,
@@ -462,7 +473,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       .expect(204);
     const paid = (
       await request(app.getHttpServer())
-        .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+        .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.id === occurrence.id);
@@ -492,7 +503,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       .expect(204);
     const undone = (
       await request(app.getHttpServer())
-        .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+        .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.id === occurrence.id);
@@ -566,7 +577,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/recurring-income-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2027-01-01' })
+          .send({ month: monthTwoAfter })
           .expect(200)
       ).body,
     ).toBe(3);
@@ -575,13 +586,13 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/recurring-income-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2027-01-01' })
+          .send({ month: monthTwoAfter })
           .expect(200)
       ).body,
     ).toBe(0);
     const old = (
       await request(app.getHttpServer())
-        .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+        .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.recurringIncomeId === income.id);
@@ -598,7 +609,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         createIncome({
           name: 'Salário atualizado',
           amountCents: 510000,
-          startsOn: '2026-10-01',
+          startsOn: period(-1),
         }),
       )
       .expect(409);
@@ -628,7 +639,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     });
     const oldAfterUpdate = (
       await request(app.getHttpServer())
-        .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+        .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.id === old.id);
@@ -641,13 +652,13 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/recurring-income-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2027-02-01' })
+          .send({ month: monthThreeAfter })
           .expect(200)
       ).body,
     ).toBe(1);
     const future = (
       await request(app.getHttpServer())
-        .get('/api/v1/recurring-income-occurrences?month=2027-02-01')
+        .get(`/api/v1/recurring-income-occurrences?month=${monthThreeAfter}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.recurringIncomeId === income.id);
@@ -671,14 +682,14 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/recurring-income-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2027-03-01' })
+          .send({ month: monthThreeAfter })
           .expect(200)
       ).body,
     ).toBe(0);
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+          .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
           .set(auth(tokenA))
           .expect(200)
       ).body,
@@ -697,17 +708,17 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     await request(app.getHttpServer())
       .post('/api/v1/recurring-income-occurrences/generate')
       .set(auth(tokenA))
-      .send({ month: '2026-11-01' })
+      .send({ month: testMonth })
       .expect(200);
     const occurrence = (
       await request(app.getHttpServer())
-        .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+        .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.recurringIncomeId === income.id);
     expect(occurrence).toMatchObject({
       expectedAmountCents: 500000,
-      expectedDate: '2026-11-01',
+      expectedDate: testMonth,
       status: 'EXPECTED',
       receivedTransaction: null,
     });
@@ -716,14 +727,14 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/recurring-income-occurrences/generate')
           .set(auth(tokenA))
-          .send({ month: '2026-12-01' })
+          .send({ month: monthAfter })
           .expect(200)
       ).body,
     ).toBe(1);
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/recurring-income-occurrences?month=2026-12-01')
+          .get(`/api/v1/recurring-income-occurrences?month=${monthAfter}`)
           .set(auth(tokenA))
           .expect(200)
       ).body.find((x: any) => x.recurringIncomeId === income.id),
@@ -738,7 +749,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       .set(auth(tokenB))
       .send({
         amountCents: 490000,
-        receivedDate: '2026-11-06',
+        receivedDate: `${testMonth.slice(0, 7)}-06`,
         destinationAccountId: accountA,
       })
       .expect(409);
@@ -747,7 +758,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       .set(auth(tokenA))
       .send({
         amountCents: 490000,
-        receivedDate: '2026-11-06',
+        receivedDate: `${testMonth.slice(0, 7)}-06`,
         destinationAccountId: accountA,
       })
       .expect(201);
@@ -762,13 +773,13 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     );
     expect(tx.rows[0]).toMatchObject({
       amount_cents: '490000',
-      transaction_date: '2026-11-06',
+      transaction_date: `${testMonth.slice(0, 7)}-06`,
       transaction_type: 'INCOME',
       cancelled_at: null,
     });
     const received = (
       await request(app.getHttpServer())
-        .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+        .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.id === occurrence.id);
@@ -777,7 +788,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       status: 'RECEIVED',
       receivedTransaction: {
         amountCents: 490000,
-        transactionDate: '2026-11-06',
+        transactionDate: `${testMonth.slice(0, 7)}-06`,
         destinationAccountId: accountA,
       },
     });
@@ -796,7 +807,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
       .expect(204);
     const undone = (
       await request(app.getHttpServer())
-        .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+        .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
         .set(auth(tokenA))
         .expect(200)
     ).body.find((x: any) => x.id === occurrence.id);
@@ -815,7 +826,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+          .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
           .set(auth(tokenB))
           .expect(200)
       ).body,
@@ -884,14 +895,14 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/financial-months/bootstrap')
           .set(auth(tokenB))
-          .send({ month: '2026-11-01' })
+          .send({ month: testMonth })
           .expect(200)
       ).body,
     ).toBe(1);
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/fixed-bill-occurrences?month=2026-11-01')
+          .get(`/api/v1/fixed-bill-occurrences?month=${testMonth}`)
           .set(auth(tokenB))
           .expect(200)
       ).body,
@@ -904,7 +915,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
     expect(
       (
         await request(app.getHttpServer())
-          .get('/api/v1/recurring-income-occurrences?month=2026-11-01')
+          .get(`/api/v1/recurring-income-occurrences?month=${testMonth}`)
           .set(auth(tokenB))
           .expect(200)
       ).body,
@@ -919,7 +930,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/fixed-bill-occurrences/generate')
           .set(auth(tokenB))
-          .send({ month: '2026-11-01' })
+          .send({ month: testMonth })
           .expect(200)
       ).body,
     ).toBe(0);
@@ -928,7 +939,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/recurring-income-occurrences/generate')
           .set(auth(tokenB))
-          .send({ month: '2026-11-01' })
+          .send({ month: testMonth })
           .expect(200)
       ).body,
     ).toBe(0);
@@ -937,7 +948,7 @@ describe('Finance API phase 4A (PostgreSQL fixed bills and recurring incomes)', 
         await request(app.getHttpServer())
           .post('/api/v1/financial-months/bootstrap')
           .set(auth(tokenB))
-          .send({ month: '2026-11-01' })
+          .send({ month: testMonth })
           .expect(200)
       ).body,
     ).toBe(0);
