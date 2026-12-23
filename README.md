@@ -32,6 +32,8 @@ npm run build
 
 ## Documentação e histórico
 
+- [Especificações de integração do Finance App](docs/specs/roadmap-integracao/README.md) com as responsabilidades da API, dependências e cenários de teste do roadmap de 22/12/2026.
+
 - `docs/DECISIONS.md`: decisões da arquitetura PostgreSQL.
 - `docs/API_IMPLEMENTATION_PHASE_*.md`: contratos, comportamento e limitações de cada fase.
 - `legacy/README.md`: documentação da API anterior baseada em Prisma e SQLite.
